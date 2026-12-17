@@ -31,6 +31,7 @@ import com.kaisar.xposed.godmode.editor.action.BlockHandler;
 import com.kaisar.xposed.godmode.editor.action.PreviewHandler;
 import com.kaisar.xposed.godmode.editor.overlay.MaskView;
 import com.kaisar.xposed.godmode.editor.overlay.ParticleView;
+import com.kaisar.xposed.godmode.editor.panel.ConfirmDialog;
 import com.kaisar.xposed.godmode.editor.panel.NodeSelectorPanel;
 import com.kaisar.xposed.godmode.editor.panel.PropertyEditorPanel;
 import com.kaisar.xposed.godmode.editor.panel.SeekBarHandler;
@@ -628,21 +629,30 @@ public final class EditorOrchestrator implements Property.OnPropertyChangeListen
         }
         final int x = Math.round(rawX);
         final int y = Math.round(rawY);
-        Rect visible = new Rect();
         int bestIndex = -1;
-        int bestDepth = -1;
         long bestArea = Long.MAX_VALUE;
+        int bestDepth = -1;
+        // 统一用屏幕坐标判定命中：getGlobalVisibleRect 返回的是窗口坐标，
+        // 与 MotionEvent.rawX/rawY（屏幕坐标）在悬浮窗/偏移窗口下不一致，会错选外层大容器。
+        // 小组件优先：按实际可见矩形面积最小者命中。
         for (int i = nodes.size() - 1; i >= 0; i--) {
             WeakReference<View> ref = nodes.get(i);
             View v = ref == null ? null : ref.get();
             if (v == null || !v.isShown() || v.getWidth() <= 0 || v.getHeight() <= 0) continue;
-            if (!v.getGlobalVisibleRect(visible) || !visible.contains(x, y)) continue;
+            int[] loc = new int[2];
+            v.getLocationOnScreen(loc);
+            if (x < loc[0] || y < loc[1]
+                    || x >= loc[0] + v.getWidth() || y >= loc[1] + v.getHeight()) {
+                continue;
+            }
+            Rect clip = new Rect();
+            if (!v.getGlobalVisibleRect(clip)) continue;
+            long area = (long) Math.max(1, clip.width()) * Math.max(1, clip.height());
             int depth = ViewUtils.getViewHierarchyDepth(v).length;
-            long area = (long) v.getWidth() * v.getHeight();
-            if (depth > bestDepth || (depth == bestDepth && area < bestArea)) {
+            if (area < bestArea || (area == bestArea && depth > bestDepth)) {
                 bestIndex = i;
-                bestDepth = depth;
                 bestArea = area;
+                bestDepth = depth;
             }
         }
         if (bestIndex < 0) {
@@ -760,17 +770,12 @@ public final class EditorOrchestrator implements Property.OnPropertyChangeListen
 
     /** 屏蔽同类控件二次确认：确认后才执行批量屏蔽。 */
     private void confirmBlockSimilar(final Activity activity) {
-        try {
-            new android.app.AlertDialog.Builder(activity)
-                    .setTitle(GmResources.getUiString(activity, R.string.confirm_block_similar_title))
-                    .setMessage(GmResources.getUiString(activity, R.string.confirm_block_similar_message))
-                    .setPositiveButton(GmResources.getUiString(activity, R.string.confirm_block_similar_ok),
-                            (dialog, which) -> performBlockSimilar(activity))
-                    .setNegativeButton(GmResources.getUiString(activity, R.string.modify_cancel), null)
-                    .show();
-        } catch (Throwable failure) {
-            Logger.w(KEY_EVENT_TAG, "block similar confirm dialog failed", failure);
-        }
+        ConfirmDialog.show(activity,
+                GmResources.getUiString(activity, R.string.confirm_block_similar_title),
+                GmResources.getUiString(activity, R.string.confirm_block_similar_message),
+                GmResources.getUiString(activity, R.string.confirm_block_similar_ok),
+                GmResources.getUiString(activity, R.string.modify_cancel),
+                () -> performBlockSimilar(activity));
     }
 
     /**
