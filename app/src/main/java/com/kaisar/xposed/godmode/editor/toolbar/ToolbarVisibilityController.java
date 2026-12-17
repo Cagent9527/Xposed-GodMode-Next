@@ -62,11 +62,21 @@ public final class ToolbarVisibilityController {
         if (scale == 1f && alpha == 1f && !leftSide) return;
         View topContent = panel.findViewById(R.id.top_content);
         if (topContent == null) return;
+        int targetGravity = (leftSide ? Gravity.START : Gravity.END) | Gravity.CENTER_VERTICAL;
         ViewGroup.LayoutParams lp = topContent.getLayoutParams();
         if (lp instanceof FrameLayout.LayoutParams) {
-            ((FrameLayout.LayoutParams) lp).gravity = (leftSide ? Gravity.START : Gravity.END)
-                    | Gravity.CENTER_VERTICAL;
+            ((FrameLayout.LayoutParams) lp).gravity = targetGravity;
             topContent.setLayoutParams(lp);
+        }
+        // 同步切换左右让位方向：贴左时默认不留右侧 padding，贴右时留出右侧让位空间
+        int basePx = Math.round(4 * panel.getResources().getDisplayMetrics().density);
+        int endPx = leftSide
+                ? basePx
+                : Math.round(8 * panel.getResources().getDisplayMetrics().density);
+        if (leftSide) {
+            topContent.setPadding(basePx, basePx, basePx, basePx);
+        } else {
+            topContent.setPadding(basePx, basePx, endPx, basePx);
         }
         final float finalScale = scale;
         final float finalAlpha = alpha;

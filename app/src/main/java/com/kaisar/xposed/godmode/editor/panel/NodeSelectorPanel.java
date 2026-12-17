@@ -5,10 +5,12 @@ import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.util.DisplayMetrics;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.view.animation.DecelerateInterpolator;
+import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
@@ -75,7 +77,11 @@ public class NodeSelectorPanel {
     public void setCaptureProvider(CaptureProvider provider) { mCaptureProvider = provider; }
     /** 由编辑器写入放大镜快照（调用方负责剔除覆盖层）。 */
     public void setMagnifierCapture(Bitmap capture) {
-        if (mMagnifierView != null) mMagnifierView.setCapture(capture);
+        setMagnifierCapture(capture, null);
+    }
+
+    public void setMagnifierCapture(Bitmap capture, Rect targetScreenRect) {
+        if (mMagnifierView != null) mMagnifierView.setCapture(capture, targetScreenRect, 1);
     }
     private boolean mHasUserSelection;
     private boolean mKeySelecting;
@@ -366,9 +372,24 @@ public class NodeSelectorPanel {
             int basePx = dpToPx(metrics, PANEL_PADDING_DP);
             int collapsedPx = dpToPx(metrics, END_PADDING_COLLAPSED_DP);
             int expandedPx = Math.round(metrics.widthPixels * END_PADDING_EXPANDED_FRACTION);
-            int endPx = mNavigationPaneExpanded ? collapsedPx : expandedPx;
             mNavigationPaneExpanded = !mNavigationPaneExpanded;
-            topContent.setPadding(basePx, basePx, endPx, basePx);
+            int endPx = mNavigationPaneExpanded ? collapsedPx : expandedPx;
+            // 按当前实际 gravity 决定 padding 方向：贴左侧时向左让位，贴右侧时向右让位
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) topContent.getLayoutParams();
+            if ((lp.gravity & Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.START) {
+                topContent.setPadding(mNavigationPaneExpanded ? expandedPx : basePx,
+                        basePx, basePx, basePx);
+            } else {
+                topContent.setPadding(basePx, basePx,
+                        mNavigationPaneExpanded ? collapsedPx : expandedPx, basePx);
+            }
+            topContent.post(() -> {
+                if (topContent instanceof ViewGroup && ((ViewGroup) topContent).getChildCount() > 0) {
+                    View column = ((ViewGroup) topContent).getChildAt(0);
+                    column.setPivotX((lp.gravity & Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.START
+                            ? 0f : column.getWidth());
+                }
+            });
         });
 
         // 信息流模式
@@ -465,9 +486,12 @@ public class NodeSelectorPanel {
         View selected = getSelectedView();
         if (mOutlineView != null) mOutlineView.setSelected(selected);
         if (mMagnifierEnabled && mMagnifierView != null && selected != null) {
-            // 由 getter 回调触发 capture（EditorOrchestrator 提供剔除覆盖层的快照）
             if (mCaptureProvider != null) {
-                mMagnifierView.setCapture(mCaptureProvider.capture(selected));
+                int[] loc = new int[2];
+                selected.getLocationOnScreen(loc);
+                Rect target = new Rect(loc[0], loc[1],
+                        loc[0] + selected.getWidth(), loc[1] + selected.getHeight());
+                mMagnifierView.setCapture(mCaptureProvider.capture(selected), target, 1);
             }
         }
         if (selected == null || !selected.isAttachedToWindow()) {
@@ -717,7 +741,7 @@ public class NodeSelectorPanel {
     static final int[][] SRC_BACKFILLS = {
             {R.id.exchange, R.drawable.exchange},
             {R.id.block, R.drawable.ic_block},
-            {R.id.block_similar, R.drawable.ic_block},
+            {R.id.block_similar, R.drawable.ic_block_similar},
             {R.id.magnifier, R.drawable.ic_magnifier},
             {R.id.undo, R.drawable.ic_undo},
             {R.id.Up, R.drawable.up},

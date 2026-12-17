@@ -142,7 +142,7 @@ public final class EditorOrchestrator implements Property.OnPropertyChangeListen
 
                 @Override
                 public void onBlockSimilarRequested(Activity activity, ViewGroup container) {
-                    performBlockSimilar(activity);
+                    confirmBlockSimilar(activity);
                 }
 
                 @Override
@@ -150,7 +150,11 @@ public final class EditorOrchestrator implements Property.OnPropertyChangeListen
                     if (selectedView == null) return;
                     try {
                         Bitmap capture = captureWithoutEditorOverlays(selectedView);
-                        mNodePanel.setMagnifierCapture(capture);
+                        int[] loc = new int[2];
+                        selectedView.getLocationOnScreen(loc);
+                        Rect target = new Rect(loc[0], loc[1],
+                                loc[0] + selectedView.getWidth(), loc[1] + selectedView.getHeight());
+                        mNodePanel.setMagnifierCapture(capture, target);
                     } catch (Throwable failure) {
                         Logger.w(TAG, "magnifier capture failed", failure);
                     }
@@ -753,6 +757,21 @@ public final class EditorOrchestrator implements Property.OnPropertyChangeListen
 
     // =========================================================================
     // 屏蔽视图 — 执行视图移除/屏蔽操作，含快照和动画（BlockHandler 相关）    // =========================================================================
+
+    /** 屏蔽同类控件二次确认：确认后才执行批量屏蔽。 */
+    private void confirmBlockSimilar(final Activity activity) {
+        try {
+            new android.app.AlertDialog.Builder(activity)
+                    .setTitle(GmResources.getUiString(activity, R.string.confirm_block_similar_title))
+                    .setMessage(GmResources.getUiString(activity, R.string.confirm_block_similar_message))
+                    .setPositiveButton(GmResources.getUiString(activity, R.string.confirm_block_similar_ok),
+                            (dialog, which) -> performBlockSimilar(activity))
+                    .setNegativeButton(GmResources.getUiString(activity, R.string.modify_cancel), null)
+                    .show();
+        } catch (Throwable failure) {
+            Logger.w(KEY_EVENT_TAG, "block similar confirm dialog failed", failure);
+        }
+    }
 
     /**
      * 屏蔽同类控件：按选中控件的 viewClass + resourceName 在当前节点列表中查找所有同类可见控件，

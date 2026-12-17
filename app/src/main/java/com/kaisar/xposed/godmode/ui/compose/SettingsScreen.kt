@@ -38,6 +38,10 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -689,7 +693,7 @@ private fun ToolbarStylePreview(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(300.dp)
+            .height(340.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(MiuixTheme.colorScheme.surfaceContainerHigh),
     ) {
@@ -709,31 +713,73 @@ private fun ToolbarStylePreview(
                 .padding(vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // 与真实 panel_node_selector 的 action_group 一致：模式按钮 + 展开的子菜单按钮 + undo
+            // 信息流模式（文字按钮，48dp 高）
             if (showInfoFlow) {
-                PreviewToolbarButton(R.string.toolbar_info_flow_mode)
+                PreviewModeButton(R.string.toolbar_info_flow_mode)
                 Spacer(Modifier.size(4.dp))
             }
+            // 移除模式 + 展开的子菜单（图标按钮）
             if (showRemove) {
-                PreviewToolbarButton(R.string.toolbar_remove_mode)
+                PreviewModeButton(R.string.toolbar_remove_mode)
                 Spacer(Modifier.size(4.dp))
-                PreviewToolbarButton(R.string.toolbar_block, icon = true)
+                PreviewIconButton(R.drawable.ic_block)
                 Spacer(Modifier.size(4.dp))
-                PreviewToolbarButton(R.string.toolbar_block_similar, icon = true)
+                PreviewIconButton(R.drawable.ic_block_similar)
                 Spacer(Modifier.size(4.dp))
-                PreviewToolbarButton(R.string.toolbar_preview, icon = true)
+                PreviewIconButton(R.drawable.ic_preview)
+                Spacer(Modifier.size(4.dp))
+                PreviewIconButton(R.drawable.ic_magnifier)
                 Spacer(Modifier.size(4.dp))
             }
+            // 修改模式 + 展开的子菜单
             if (showModify) {
-                PreviewToolbarButton(R.string.toolbar_modify_mode)
+                PreviewModeButton(R.string.toolbar_modify_mode)
                 Spacer(Modifier.size(4.dp))
-                PreviewToolbarButton(R.string.toolbar_modify, icon = true)
+                PreviewIconButton(R.drawable.ic_modify)
                 Spacer(Modifier.size(4.dp))
-                PreviewToolbarButton(R.string.toolbar_modify_preview, icon = true)
+                PreviewIconButton(R.drawable.ic_preview)
                 Spacer(Modifier.size(4.dp))
             }
-            PreviewToolbarButton(R.string.toolbar_undo, icon = true)
+            PreviewIconButton(R.drawable.ic_undo)
         }
+    }
+}
+
+@Composable
+private fun PreviewModeButton(labelRes: Int) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(MiuixTheme.colorScheme.secondaryContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = stringResource(labelRes),
+            fontSize = 11.sp,
+            color = MiuixTheme.colorScheme.onSurface,
+            maxLines = 2,
+        )
+    }
+}
+
+@Composable
+private fun PreviewIconButton(drawableRes: Int) {
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(MiuixTheme.colorScheme.secondaryContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            painter = painterResource(drawableRes),
+            contentDescription = null,
+            modifier = Modifier.size(24.dp),
+            colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurface),
+            contentScale = ContentScale.Fit,
+        )
     }
 }
 

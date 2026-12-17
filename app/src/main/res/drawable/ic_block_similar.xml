@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <!-- 同类屏蔽：多个叠放的方块 + 禁用斜线 -->
+    <path android:fillColor="#00000000"
+        android:strokeColor="#FF000000" android:strokeWidth="1.8"
+        android:strokeLineJoin="round"
+        android:pathData="M4,4h9v9H4z" />
+    <path android:fillColor="#00000000"
+        android:strokeColor="#FF000000" android:strokeWidth="1.8"
+        android:strokeLineJoin="round"
+        android:pathData="M11,11h9v9h-9z" />
+    <path android:fillColor="#00000000"
+        android:strokeColor="#FF000000" android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M4.5,19.5L19.5,4.5" />
+</vector>

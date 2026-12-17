@@ -251,4 +251,9 @@
     <string name="toolbar_modify">Modify</string>
     <string name="toolbar_modify_preview">ModPreview</string>
     <string name="toolbar_undo">Undo</string>
+
+    <string name="lsp_manager_button">Manager</string>
+    <string name="confirm_block_similar_title">Block similar</string>
+    <string name="confirm_block_similar_message">This will block all other controls of the same type and resource. Continue?</string>
+    <string name="confirm_block_similar_ok">Block</string>
 </resources>
