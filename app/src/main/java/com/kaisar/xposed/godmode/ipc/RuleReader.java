@@ -214,13 +214,6 @@ public final class RuleReader {
         catch (RemoteException e) { mServiceConnection.logError("getToolbarHiddenItems", c, e); return null; }
     }
 
-    /** 诊断页用：读服务端日志尾部。 */
-    public String getRecentLogs(int maxLines) {
-        ServiceConnection.Connection c = mServiceConnection.ensureConnection(); if (c == null) return null;
-        try { return c.service.getRecentLogs(maxLines); }
-        catch (RemoteException e) { mServiceConnection.logError("getRecentLogs", c, e); return null; }
-    }
-
     private static String sha256(byte[] data) throws Exception {
         byte[] digest = MessageDigest.getInstance("SHA-256").digest(data);
         StringBuilder out = new StringBuilder(digest.length * 2);

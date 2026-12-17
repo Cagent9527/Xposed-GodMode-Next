@@ -34,7 +34,4 @@ interface IRuleService {
     ParcelFileDescriptor openImageFileDescriptor(String filePath);
     String getToolbarHiddenItems(String packageName);
     void log(int level, String packageName, long timestamp, String tag, String msg);
-
-    /** 读取 godmodepro.log 尾部最近 maxLines 行，仅模块自身（管理器）可调用。 */
-    String getRecentLogs(int maxLines);
 }

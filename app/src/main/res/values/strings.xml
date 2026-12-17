@@ -315,12 +315,6 @@
     <string name="diagnostics_rule_total">规则总数</string>
     <string name="diagnostics_app_count">规则应用数</string>
     <string name="diagnostics_module_version">模块版本</string>
-    <string name="diagnostics_copy_action">复制诊断信息</string>
-    <string name="diagnostics_copy_done">已复制诊断信息</string>
-    <string name="diagnostics_recent_logs">最近日志</string>
-    <string name="diagnostics_log_refresh">刷新日志</string>
-    <string name="diagnostics_log_empty">暂无日志</string>
-    <string name="diagnostics_log_loading">读取中…</string>
     <!-- 规则启停 / 重新编辑 -->
     <string name="rule_details_field_enabled">启用规则</string>
     <string name="rule_details_enabled_summary">关闭后保留规则但不再生效</string>

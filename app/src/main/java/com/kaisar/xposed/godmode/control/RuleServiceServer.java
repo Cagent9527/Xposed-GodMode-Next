@@ -581,13 +581,6 @@ public final class RuleServiceServer extends IRuleService.Stub {
         return mToolbarConfigurationPresent ? mToolbarHiddenItems : null;
     }
 
-    @Override public String getRecentLogs(int maxLines) throws RemoteException {
-        if (!mPermissionEnforcer.checkPermission(BuildConfig.APPLICATION_ID)) {
-            throw new RemoteException("read logs permission denied");
-        }
-        return GodModeLog.readRecent(maxLines);
-    }
-
     @Override public void log(int level, String packageName, long timestamp, String tag, String msg)
             throws RemoteException {
         enforcePackageOrManager(packageName, "forward log");

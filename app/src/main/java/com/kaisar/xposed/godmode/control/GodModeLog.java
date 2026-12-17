@@ -170,43 +170,6 @@ public final class GodModeLog {
                 && (!executable || file.setExecutable(true, true));
     }
 
-    /** 读取日志尾部最近 maxLines 行（管理器「诊断」页用）。 */
-    public static String readRecent(int maxLines) {
-        int limit = Math.max(1, Math.min(maxLines, 500));
-        String text = readTail(LOG_FILE, 256 * 1024);
-        if (text.isEmpty()) text = readTail(LOG_FILE + ".bak", 256 * 1024);
-        if (text.isEmpty()) return "";
-        String[] lines = text.split("\n");
-        int start = Math.max(0, lines.length - limit);
-        StringBuilder sb = new StringBuilder();
-        for (int i = start; i < lines.length; i++) {
-            if (lines[i].isEmpty()) continue;
-            sb.append(lines[i]).append('\n');
-        }
-        return sb.toString();
-    }
-
-    private static String readTail(String path, int maxBytes) {
-        java.io.RandomAccessFile raf = null;
-        try {
-            File file = new File(path);
-            if (!file.isFile() || file.length() == 0) return "";
-            raf = new java.io.RandomAccessFile(file, "r");
-            long len = raf.length();
-            long start = Math.max(0, len - maxBytes);
-            raf.seek(start);
-            byte[] buf = new byte[(int) (len - start)];
-            raf.readFully(buf);
-            return new String(buf, StandardCharsets.UTF_8);
-        } catch (Throwable failure) {
-            return "";
-        } finally {
-            if (raf != null) {
-                try { raf.close(); } catch (IOException ignored) { }
-            }
-        }
-    }
-
     /** Called only by the single writer thread; rotation and append therefore stay ordered. */
     private static void rotateLog(File file) {
         File backup = new File(file.getAbsolutePath() + ".bak");
