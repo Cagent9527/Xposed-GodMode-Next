@@ -38,9 +38,13 @@ public final class RuleRecordFactory {
         if (!floating) {
             Objects.requireNonNull(activity, "Can't find attached activity");
         }
-        String activityClass = floating
-                ? GmConstants.SCOPE_FLOATING_WINDOW
-                : activity.getComponentName().getClassName();
+        String activityClass;
+        if (floating) {
+            activityClass = FloatingWindowRegistry.scopeKeyForView(view);
+            if (activityClass == null) activityClass = GmConstants.SCOPE_FLOATING_WINDOW;
+        } else {
+            activityClass = activity.getComponentName().getClassName();
+        }
         Context context = view.getContext();
         int[] location = new int[2];
         view.getLocationInWindow(location);

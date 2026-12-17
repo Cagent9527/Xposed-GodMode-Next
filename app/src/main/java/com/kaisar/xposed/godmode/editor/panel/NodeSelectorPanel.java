@@ -2,6 +2,7 @@ package com.kaisar.xposed.godmode.editor.panel;
 
 import android.app.Activity;
 import android.content.res.Configuration;
+import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.util.DisplayMetrics;
 import android.view.View;
@@ -22,6 +23,7 @@ import com.kaisar.xposed.godmode.engine.util.GmConstants;
 import com.kaisar.xposed.godmode.engine.event.ActivityConfigurationSnapshot;
 import com.kaisar.xposed.godmode.engine.util.Logger;
 import com.kaisar.xposed.godmode.editor.overlay.MaskView;
+import com.kaisar.xposed.godmode.editor.overlay.MagnifierOverlay;
 import com.kaisar.xposed.godmode.editor.overlay.OutlineOverlay;
 import com.kaisar.xposed.godmode.util.GmResources;
 import com.kaisar.xposed.godmode.util.ViewUtils;
@@ -48,6 +50,8 @@ public class NodeSelectorPanel {
      */
     public interface Callbacks {
         void onBlockRequested(Activity activity, ViewGroup container);
+    void onBlockSimilarRequested(Activity activity, ViewGroup container);
+    void onMagnifierCaptureRequested(View selectedView);
         void onPreviewRequested(Activity activity);
         void onModifyRequested(View selectedView, Activity activity, ViewGroup container);
         void onModifyPreviewRequested(Activity activity);
@@ -64,6 +68,15 @@ public class NodeSelectorPanel {
     private SeekBar mSeekBar;
     private MaskView mMaskView;
     private OutlineOverlay mOutlineView;
+    private MagnifierOverlay mMagnifierView;
+    private boolean mMagnifierEnabled;
+    public interface CaptureProvider { Bitmap capture(View target); }
+    private CaptureProvider mCaptureProvider;
+    public void setCaptureProvider(CaptureProvider provider) { mCaptureProvider = provider; }
+    /** 由编辑器写入放大镜快照（调用方负责剔除覆盖层）。 */
+    public void setMagnifierCapture(Bitmap capture) {
+        if (mMagnifierView != null) mMagnifierView.setCapture(capture);
+    }
     private boolean mHasUserSelection;
     private boolean mKeySelecting;
     private boolean mModifySessionLocked;
@@ -121,6 +134,8 @@ public class NodeSelectorPanel {
             mOutlineView = OutlineOverlay.make(activity);
             mOutlineView.setNodes(viewNodes);
             mOutlineView.attachToContainer(container);
+            mMagnifierView = MagnifierOverlay.make(activity);
+            mMagnifierView.attachToContainer(container);
             // 渲染上下文：资源/配置快照/主题三权收归模块，宿主仅提供窗口与容器。
             // 不再调用 injectInto（旧通路只污染宿主 AssetManager，对本面板无收益）。
             mUiContext = GmResources.createUiContext(activity, configurationSnapshot);
@@ -155,6 +170,8 @@ public class NodeSelectorPanel {
                     + " activity=" + (activity == null ? "null" : activity.getClass().getName()), e);
             if (mMaskView != null) { mMaskView.detachFromContainer(); mMaskView = null; }
             if (mOutlineView != null) { mOutlineView.detachFromContainer(); mOutlineView = null; }
+        if (mMagnifierView != null) { mMagnifierView.clearCapture(); mMagnifierView.detachFromContainer(); mMagnifierView = null; }
+        mMagnifierEnabled = false;
             mKeySelecting = false;
             View failedPanel = mPanelView;
             mPanelView = null;
@@ -174,6 +191,8 @@ public class NodeSelectorPanel {
         mModifyPreviewing = false;
         if (mMaskView != null) { mMaskView.detachFromContainer(); mMaskView = null; }
         if (mOutlineView != null) { mOutlineView.detachFromContainer(); mOutlineView = null; }
+        if (mMagnifierView != null) { mMagnifierView.clearCapture(); mMagnifierView.detachFromContainer(); mMagnifierView = null; }
+        mMagnifierEnabled = false;
         if (mPanelView != null) {
             View panel = mPanelView;
             mPanelView = null;
@@ -253,6 +272,27 @@ public class NodeSelectorPanel {
         btnBlock.setOnClickListener(v -> {
             if (!mModifySessionLocked && mHasUserSelection && getSelectedView() != null) {
                 callbacks.onBlockRequested(activity, container);
+            }
+        });
+        View btnBlockSimilar = mPanelView.findViewById(R.id.block_similar);
+        TooltipCompat.setTooltipText(btnBlockSimilar, mUiContext.getResources()
+                .getText(R.string.accessibility_block_similar));
+        btnBlockSimilar.setOnClickListener(v -> {
+            if (!mModifySessionLocked && mHasUserSelection && getSelectedView() != null) {
+                callbacks.onBlockSimilarRequested(activity, container);
+            }
+        });
+        View btnMagnifier = mPanelView.findViewById(R.id.magnifier);
+        TooltipCompat.setTooltipText(btnMagnifier, mUiContext.getResources()
+                .getText(R.string.accessibility_magnifier));
+        btnMagnifier.setOnClickListener(v -> {
+            mMagnifierEnabled = !mMagnifierEnabled;
+            if (mMagnifierView == null) return;
+            mMagnifierView.setVisibility(mMagnifierEnabled ? View.VISIBLE : View.GONE);
+            if (mMagnifierEnabled && getSelectedView() != null) {
+                callbacks.onMagnifierCaptureRequested(getSelectedView());
+            } else {
+                mMagnifierView.clearCapture();
             }
         });
 
@@ -389,6 +429,7 @@ public class NodeSelectorPanel {
         if (!locked) mModifyPreviewing = false;
         if (mPanelView == null) return;
         setEnabled(R.id.block, !locked);
+        setEnabled(R.id.block_similar, !locked);
         setEnabled(R.id.preview, !locked);
         setEnabled(R.id.modify, !locked);
         setEnabled(R.id.remove_mode_btn, !locked);
@@ -422,6 +463,12 @@ public class NodeSelectorPanel {
         if (mPanelView == null || mMaskView == null) return;
         View selected = getSelectedView();
         if (mOutlineView != null) mOutlineView.setSelected(selected);
+        if (mMagnifierEnabled && mMagnifierView != null && selected != null) {
+            // 由 getter 回调触发 capture（EditorOrchestrator 提供剔除覆盖层的快照）
+            if (mCaptureProvider != null) {
+                mMagnifierView.setCapture(mCaptureProvider.capture(selected));
+            }
+        }
         if (selected == null || !selected.isAttachedToWindow()) {
             mMaskView.updateOverlayBounds(new Rect());
             return;
@@ -661,7 +708,7 @@ public class NodeSelectorPanel {
     static final int[] RIPPLE_VIEW_IDS = {
             R.id.exchange, R.id.info_flow_mode_btn,
             R.id.remove_mode_btn, R.id.modify_mode_btn,
-            R.id.block, R.id.preview,
+            R.id.block, R.id.block_similar, R.id.magnifier, R.id.preview,
             R.id.modify, R.id.modify_preview, R.id.undo,
             R.id.Up, R.id.Down
     };
@@ -669,6 +716,8 @@ public class NodeSelectorPanel {
     static final int[][] SRC_BACKFILLS = {
             {R.id.exchange, R.drawable.exchange},
             {R.id.block, R.drawable.ic_block},
+            {R.id.block_similar, R.drawable.ic_block},
+            {R.id.magnifier, R.drawable.ic_preview},
             {R.id.undo, R.drawable.ic_undo},
             {R.id.Up, R.drawable.up},
             {R.id.Down, R.drawable.down},
@@ -687,6 +736,8 @@ public class NodeSelectorPanel {
     /** Tooltip/content-description resources are restored independently. */
     private static final int[][] ACCESSIBILITY_BACKFILLS = {
             {R.id.block, R.string.accessibility_block},
+            {R.id.block_similar, R.string.accessibility_block_similar},
+            {R.id.magnifier, R.string.accessibility_magnifier},
             {R.id.preview, R.string.accessibility_preview},
             {R.id.modify, R.string.accessibility_modify},
             {R.id.modify_preview, R.string.accessibility_modify_preview},

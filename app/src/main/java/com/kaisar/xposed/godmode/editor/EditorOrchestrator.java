@@ -38,6 +38,10 @@ import com.kaisar.xposed.godmode.editor.toolbar.ToolbarVisibilityController;
 import com.kaisar.xposed.godmode.ipc.RuleServiceContract;
 import com.kaisar.xposed.godmode.ipc.contract.UndoResultParcel;
 import com.kaisar.xposed.godmode.ipc.contract.UndoStateParcel;
+import com.kaisar.xposed.godmode.rule.RuleRecordFactory;
+import com.kaisar.xposed.godmode.rule.RuleRecord;
+import com.kaisar.xposed.godmode.engine.rule.RemoveEffect;
+import com.kaisar.xposed.godmode.util.TaskExecutor;
 import com.kaisar.xposed.godmode.util.BitmapUtils;
 import com.kaisar.xposed.godmode.engine.util.CommonUtils;
 import com.kaisar.xposed.godmode.util.FloatingWindowRegistry;
@@ -137,6 +141,22 @@ public final class EditorOrchestrator implements Property.OnPropertyChangeListen
                 }
 
                 @Override
+                public void onBlockSimilarRequested(Activity activity, ViewGroup container) {
+                    performBlockSimilar(activity);
+                }
+
+                @Override
+                public void onMagnifierCaptureRequested(View selectedView) {
+                    if (selectedView == null) return;
+                    try {
+                        Bitmap capture = captureWithoutEditorOverlays(selectedView);
+                        mNodePanel.setMagnifierCapture(capture);
+                    } catch (Throwable failure) {
+                        Logger.w(TAG, "magnifier capture failed", failure);
+                    }
+                }
+
+                @Override
                 public void onPreviewRequested(Activity activity) {
                     togglePreview(activity);
                 }
@@ -228,6 +248,7 @@ public final class EditorOrchestrator implements Property.OnPropertyChangeListen
                         mUndoController.failForwardMutation(mutationScope);
                     }
                 });
+        mNodePanel.setCaptureProvider(this::captureWithoutEditorOverlays);
         this.mTouchEventHandler = new TouchEventHandler(this);
         this.mSeekBarHandler = new SeekBarHandler(mNodePanel, mPropertyEditor);
         this.mUndoController.setListener(mNodePanel::setUndoAvailable);
@@ -732,6 +753,71 @@ public final class EditorOrchestrator implements Property.OnPropertyChangeListen
 
     // =========================================================================
     // 屏蔽视图 — 执行视图移除/屏蔽操作，含快照和动画（BlockHandler 相关）    // =========================================================================
+
+    /**
+     * 屏蔽同类控件：按选中控件的 viewClass + resourceName 在当前节点列表中查找所有同类可见控件，
+     * 逐条生成 remove 规则并写入（复用单条 IPC 与撤销账本）。
+     */
+    private void performBlockSimilar(final Activity activity) {
+        if (activity == null || mRuntimeRulePort == null || mRuleEditor == null) return;
+        final View selected = mNodePanel.getSelectedView();
+        if (selected == null) return;
+        List<WeakReference<View>> nodes = mNodePanel.getViewNodes();
+        if (nodes == null || nodes.isEmpty()) return;
+        final String viewClass = selected.getClass().getName();
+        String resName = null;
+        try {
+            if (selected.getId() != View.NO_ID) {
+                resName = selected.getResources().getResourceName(selected.getId());
+            }
+        } catch (Throwable ignored) { }
+        final String resourceName = resName;
+        final List<View> targets = new ArrayList<>();
+        for (WeakReference<View> ref : nodes) {
+            View v = ref == null ? null : ref.get();
+            if (v == null || !v.isShown() || v == selected) continue;
+            if (!viewClass.equals(v.getClass().getName())) continue;
+            if (resourceName != null) {
+                String other = null;
+                try {
+                    if (v.getId() != View.NO_ID) {
+                        other = v.getResources().getResourceName(v.getId());
+                    }
+                } catch (Throwable ignored) { }
+                if (!resourceName.equals(other)) continue;
+            }
+            targets.add(v);
+        }
+        if (targets.isEmpty()) {
+            Toast.makeText(activity,
+                    GmResources.getUiString(activity, R.string.toast_no_similar_views),
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final RuntimeRulePort.Session session = mRuntimeRulePort.open(activity);
+        if (session == null) return;
+        final String packageName = activity.getPackageName();
+        TaskExecutor.executeIo(() -> {
+            int ok = 0;
+            for (View target : targets) {
+                try {
+                    RuleRecord rule = RuleRecordFactory.makeRemoveRule(target, isInfoFlowMode())
+                            .withEffect(RemoveEffect.of(View.GONE));
+                    session.applyRule(target, rule);
+                    if (mRuleEditor.writeUndoableRule(packageName, rule, null, null) != null) ok++;
+                } catch (Throwable failure) {
+                    Logger.w(TAG, "block similar failed", failure);
+                }
+            }
+            final int count = ok;
+            activity.runOnUiThread(() -> {
+                mNodePanel.refreshMaskToSelection();
+                Toast.makeText(activity,
+                        GmResources.getUiString(activity, R.string.toast_block_similar_done, count),
+                        Toast.LENGTH_SHORT).show();
+            });
+        });
+    }
 
     private void performBlock(final Activity activity, final ViewGroup container) {
         long startedMutationScope = EditorUndoController.INVALID_SCOPE;

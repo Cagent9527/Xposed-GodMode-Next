@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -44,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.preference.PreferenceManager
+import com.kaisar.xposed.godmode.BuildConfig
 import com.kaisar.xposed.godmode.R
 import com.kaisar.xposed.godmode.engine.util.GmConstants
 import com.kaisar.xposed.godmode.engine.util.Logger
@@ -51,6 +53,7 @@ import com.kaisar.xposed.godmode.rule.RuleRecord
 import com.kaisar.xposed.godmode.ui.model.SharedViewModel
 import com.kaisar.xposed.godmode.util.AppInfoHelper
 import com.kaisar.xposed.godmode.util.Clipboard
+import com.google.gson.Gson
 import org.json.JSONArray
 import org.json.JSONObject
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -155,6 +158,27 @@ fun RuleListScreen(host: AppHost, packageName: String, allRules: List<RuleRecord
                 ),
             )
         }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val text = try {
+            context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+        } catch (e: Exception) { null }
+        if (text.isNullOrBlank()) {
+            host.showMessage(context.getString(R.string.rule_list_import_failed))
+            return@rememberLauncherForActivityResult
+        }
+        host.vm.importRules(text, object : SharedViewModel.ResultCallback {
+            override fun onSuccess(count: Int) {
+                host.showMessage(context.getString(R.string.rule_list_import_done, count))
+            }
+            override fun onFailure(e: Exception) {
+                host.showMessage(e.message ?: context.getString(R.string.rule_list_import_failed))
+            }
+        })
     }
 
     val filtered = remember(allRules, filter, sort, query.text) {
@@ -272,10 +296,10 @@ fun RuleListScreen(host: AppHost, packageName: String, allRules: List<RuleRecord
                                 modifier = Modifier.size(24.dp),
                             )
                         }
-                        IconButton(onClick = { showActionDialog = true }) {
+                        IconButton(onClick = { importLauncher.launch("application/json") }) {
                             Icon(
-                                painter = painterResource(R.drawable.ic_miuix_more),
-                                contentDescription = stringResource(R.string.ui_more),
+                                painter = painterResource(R.drawable.ic_add),
+                                contentDescription = stringResource(R.string.rule_list_import),
                                 modifier = Modifier.size(24.dp),
                             )
                         }
@@ -366,6 +390,20 @@ fun RuleListScreen(host: AppHost, packageName: String, allRules: List<RuleRecord
                                     pendingJson = emptyList()
                                     host.showMessage(context.getString(R.string.rule_list_export_json_failed))
                                 }
+                            }
+                            MultiActionButton(
+                                text = stringResource(R.string.rule_list_enable_selected),
+                                enabled = selectedRules.isNotEmpty(),
+                            ) {
+                                val count = host.vm.setRulesEnabled(selectedRules.toList(), true)
+                                host.showMessage(context.getString(R.string.rule_list_enable_done, count))
+                            }
+                            MultiActionButton(
+                                text = stringResource(R.string.rule_list_disable_selected),
+                                enabled = selectedRules.isNotEmpty(),
+                            ) {
+                                val count = host.vm.setRulesEnabled(selectedRules.toList(), false)
+                                host.showMessage(context.getString(R.string.rule_list_disable_done, count))
                             }
                             MultiActionButton(
                                 text = stringResource(R.string.rule_list_copy_selected),
@@ -740,7 +778,9 @@ private fun RuleRowCard(
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = ruleTitle(context, rule) + if (rule.isEnabled()) "" else " · " + context.getString(R.string.rule_disabled_badge),
+                    text = ruleTitle(context, rule)
+                        + if (rule.isEnabled()) "" else " · " + context.getString(R.string.rule_disabled_badge)
+                        + ruleHealthHint(rule, bitmap, BuildConfig.VERSION_CODE)?.let { " · ⚠ $it" }.orEmpty(),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Medium,
                     color = MiuixTheme.colorScheme.onSurface,
@@ -792,35 +832,38 @@ private fun androidx.compose.foundation.layout.RowScope.MultiActionButton(
 
 private fun rulesToJson(rules: List<RuleRecord>): String {
     val arr = JSONArray()
+    val gson = Gson()
     for (rule in rules) {
-        val o = JSONObject()
-        o.put("package_name", rule.packageName)
-        o.put("type", if (rule.isRemoveRule()) "remove" else "modify")
-        o.put("activity", rule.getActivityClass() ?: "")
-        o.put("view_class", rule.getViewClass() ?: "")
-        o.put("resource_name", rule.getResourceName() ?: "")
-        o.put("text", rule.getText() ?: "")
-        o.put("description", rule.getDescription() ?: "")
-        o.put("alias", rule.alias ?: "")
-        o.put("depth", JSONArray(rule.getDepth().toList()))
-        o.put("bounds", JSONArray(listOf(rule.x, rule.y, rule.width, rule.height)))
-        o.put("visibility", rule.getVisibility())
-        o.put("repeatable", rule.isRepeatable())
-        o.put("enabled", rule.isEnabled())
-        o.put("timestamp", rule.timestamp)
-        arr.put(o)
+        arr.put(JSONObject(gson.toJson(rule)))
     }
     return arr.toString(2)
+}
+
+/** 静态健康度：返回简短提示，null 表示健康。 */
+internal fun ruleHealthHint(rule: RuleRecord, bitmap: ImageBitmap?, currentVersion: Int): String? {
+    val depth = rule.getDepth()
+    if ((depth == null || depth.isEmpty()) && rule.getResourceName().isNullOrEmpty()) {
+        return "无定位锚点"
+    }
+    if (rule.isModifyRule() && !rule.hasModifications()) return "空修改"
+    if (rule.matchVersionCode > 0 && rule.matchVersionCode != currentVersion) return "版本不符"
+    if (!rule.imagePath.isNullOrEmpty() && bitmap == null) return "截图丢失"
+    return null
+}
+
+internal fun scopeDisplayName(activityClass: String?): String = when {
+    activityClass == GmConstants.SCOPE_FLOATING_OVERLAY -> "悬浮窗"
+    activityClass == GmConstants.SCOPE_FLOATING_DIALOG -> "对话框"
+    activityClass == GmConstants.SCOPE_FLOATING_POPUP -> "弹出窗口"
+    activityClass == GmConstants.SCOPE_FLOATING_WINDOW -> "悬浮窗"
+    activityClass == null -> ""
+    else -> activityClass.substring(activityClass.lastIndexOf('.') + 1)
 }
 
 internal fun ruleTitle(context: Context, rule: RuleRecord): String {
     val type = context.getString(if (rule.isRemoveRule()) R.string.rule_type_remove else R.string.rule_type_modify)
     val activityClass = rule.getActivityClass()
-    val activityName = when (activityClass) {
-        null -> ""
-        GmConstants.SCOPE_FLOATING_WINDOW -> "悬浮窗"
-        else -> activityClass.substring(activityClass.lastIndexOf('.') + 1)
-    }
+    val activityName = scopeDisplayName(activityClass)
     return "[" + type + "] " + context.getString(R.string.field_activity, activityName)
 }
 

@@ -419,8 +419,8 @@ public final class RuleLifecycleManager implements RecyclerBindingPort {
     // ===================================================================
 
     private void revokeRulesForActivities(ActRules toRevoke) {
-        List<RuleRecord> floatingRules = toRevoke.get(GmConstants.SCOPE_FLOATING_WINDOW);
-        if (floatingRules != null && !floatingRules.isEmpty()) {
+        List<RuleRecord> floatingRules = collectFloatingRules(toRevoke);
+        if (!floatingRules.isEmpty()) {
             revokeFloatingRules(floatingRules);
         }
         forEachMatchingActivity(toRevoke, (activity, rules) -> {
@@ -448,8 +448,8 @@ public final class RuleLifecycleManager implements RecyclerBindingPort {
     }
 
     private void applyRulesForActivities(ActRules rules) {
-        List<RuleRecord> floatingRules = rules.get(GmConstants.SCOPE_FLOATING_WINDOW);
-        if (floatingRules != null && !floatingRules.isEmpty()) {
+        List<RuleRecord> floatingRules = collectFloatingRules(rules);
+        if (!floatingRules.isEmpty()) {
             applyFloatingRules(floatingRules);
         }
         forEachMatchingActivity(rules, (activity, ruleList) -> {
@@ -492,8 +492,10 @@ public final class RuleLifecycleManager implements RecyclerBindingPort {
             return;
         }
         mFloatingWindows.put(rootView, listener);
+        String scopeKey = FloatingWindowRegistry.scopeKeyForType(
+                FloatingWindowRegistry.getWindowType(rootView));
         mFloatingControllers.put(rootView,
-                new ViewController(GmConstants.SCOPE_FLOATING_WINDOW, BinderImageLoader.getDefault()));
+                new ViewController(scopeKey, BinderImageLoader.getDefault()));
         rootView.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             @Override public void onViewAttachedToWindow(View v) { }
             @Override public void onViewDetachedFromWindow(View v) {
@@ -547,6 +549,45 @@ public final class RuleLifecycleManager implements RecyclerBindingPort {
         } catch (Throwable failure) {
             return null;
         }
+    }
+
+    /** 收集 ActRules 中全部悬浮窗作用域规则（细粒度 key + 兼容 all）。 */
+    private static List<RuleRecord> collectFloatingRules(ActRules rules) {
+        List<RuleRecord> result = new ArrayList<>();
+        if (rules == null) return result;
+        for (Map.Entry<String, List<RuleRecord>> entry : rules.entrySet()) {
+            String key = entry.getKey();
+            if (key != null && key.startsWith(GmConstants.SCOPE_FLOATING_PREFIX)
+                    && entry.getValue() != null) {
+                result.addAll(entry.getValue());
+            }
+        }
+        return result;
+    }
+
+    /** 取指定窗口作用域应应用的规则：本类型 + 兼容 all（去重）。 */
+    private static List<RuleRecord> rulesForFloatingScope(ActRules rules, String scopeKey) {
+        List<RuleRecord> result = new ArrayList<>();
+        if (rules == null) return result;
+        List<RuleRecord> specific = rules.get(scopeKey);
+        if (specific != null) result.addAll(specific);
+        List<RuleRecord> legacy = rules.get(GmConstants.SCOPE_FLOATING_WINDOW);
+        if (legacy != null && !legacy.equals(specific)) {
+            for (RuleRecord r : legacy) {
+                if (!containsSlot(result, r)) result.add(r);
+            }
+        }
+        return result;
+    }
+
+    private static boolean containsSlot(List<RuleRecord> rules, RuleRecord target) {
+        if (target == null) return true;
+        for (RuleRecord r : rules) {
+            if (r != null && r.slotKey(r.packageName).equals(target.slotKey(target.packageName))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void revokeFloatingRules(List<RuleRecord> rules) {
@@ -794,9 +835,12 @@ public final class RuleLifecycleManager implements RecyclerBindingPort {
                     resetGuards();
                     return;
                 }
-                List<RuleRecord> rules = RuleManager.isInitialized()
-                        ? RuleManager.get().viewRules().get(GmConstants.SCOPE_FLOATING_WINDOW)
-                        : null;
+                List<RuleRecord> rules = null;
+                if (RuleManager.isInitialized()) {
+                    String scopeKey = FloatingWindowRegistry.scopeKeyForType(
+                            FloatingWindowRegistry.getWindowType(root));
+                    rules = rulesForFloatingScope(RuleManager.get().viewRules(), scopeKey);
+                }
                 if (rules != null && !rules.isEmpty()) {
                     ViewController vc = mFloatingControllers.get(root);
                     if (vc == null) {

@@ -2,6 +2,7 @@ package com.kaisar.xposed.godmode.ui.compose
 
 import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 import android.content.pm.ApplicationInfo
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Spring
@@ -290,6 +291,32 @@ fun AppsTab(
                             color = Color(0xFFD32F2F),
                         )
                     }
+                }
+                IconButton(
+                    onClick = {
+                        val launched = try {
+                            val pm = context.packageManager
+                            val intent = pm.getLaunchIntentForPackage("org.lsposed.manager")
+                                ?: pm.getLaunchIntentForPackage("com.lsposed.manager")
+                            if (intent != null) {
+                                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                context.startActivity(intent)
+                                true
+                            } else false
+                        } catch (e: Exception) { false }
+                        if (!launched) {
+                            Toast.makeText(context,
+                                context.getString(R.string.lsp_manager_not_found),
+                                Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    modifier = Modifier.size(40.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_miuix_more),
+                        contentDescription = stringResource(R.string.open_lsp_manager),
+                        modifier = Modifier.size(22.dp),
+                    )
                 }
             }
             TextField(

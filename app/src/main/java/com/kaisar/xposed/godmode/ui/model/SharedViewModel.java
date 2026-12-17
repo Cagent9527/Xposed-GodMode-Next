@@ -24,6 +24,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import com.kaisar.xposed.godmode.util.TaskExecutor;
+import com.google.gson.Gson;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
 
 public class SharedViewModel extends ViewModel {
 
@@ -101,6 +105,51 @@ public class SharedViewModel extends ViewModel {
 
     public boolean deleteRule(RuleRecord rule) {
         return RuleEditorClient.getInstance().deleteRule(rule.packageName, rule);
+    }
+
+    /** 批量设置规则启用状态，返回成功条数。 */
+    public int setRulesEnabled(List<RuleRecord> rules, boolean enabled) {
+        int ok = 0;
+        for (RuleRecord r : rules) {
+            try {
+                if (RuleEditorClient.getInstance().updateRule(r.packageName,
+                        r.withEnabled(enabled))) ok++;
+            } catch (Exception e) {
+                Logger.w(TAG, "setRulesEnabled failed", e);
+            }
+        }
+        loadAppRules();
+        return ok;
+    }
+
+    /** 从完整 wire JSON 数组导入规则（RuleRecordTypeAdapter 无损），返回成功条数。 */
+    public int importRules(String json, ResultCallback callback) {
+        final int[] ok = { 0 };
+        try {
+            JsonElement parsed = JsonParser.parseString(json);
+            JsonArray array = parsed.isJsonArray() ? parsed.getAsJsonArray()
+                    : (parsed.isJsonObject() && parsed.getAsJsonObject().has("rules")
+                        ? parsed.getAsJsonObject().getAsJsonArray("rules") : null);
+            if (array == null) throw new IllegalArgumentException("not a rule array");
+            Gson gson = new Gson();
+            for (JsonElement element : array) {
+                RuleRecord rule = gson.fromJson(element, RuleRecord.class);
+                if (rule == null) continue;
+                if (RuleEditorClient.getInstance().writeRule(rule.packageName, rule, null, null)) {
+                    ok[0]++;
+                }
+            }
+            loadAppRules();
+            if (callback != null) mMainHandler.post(() -> callback.onSuccess(ok[0]));
+        } catch (Exception e) {
+            Logger.w(TAG, "importRules failed", e);
+            if (callback != null) {
+                final int count = ok[0];
+                mMainHandler.post(() -> callback.onFailure(
+                        new Exception("已导入 " + count + " 条，随后失败：" + e.getMessage(), e)));
+            }
+        }
+        return ok[0];
     }
 
     public void setIconHidden(Context context, boolean hidden) {

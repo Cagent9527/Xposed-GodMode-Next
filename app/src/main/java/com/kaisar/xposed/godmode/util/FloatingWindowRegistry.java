@@ -1,8 +1,10 @@
 package com.kaisar.xposed.godmode.util;
 
 import android.view.View;
+import android.view.WindowManager;
 
 import com.kaisar.xposed.godmode.engine.matcher.ViewTraversal;
+import com.kaisar.xposed.godmode.engine.util.GmConstants;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -51,6 +53,26 @@ public final class FloatingWindowRegistry {
     /** 视图是否位于已登记的悬浮窗（独立 Window）内。 */
     public static boolean isInFloatingWindow(View view) {
         return findRootFor(view) != null;
+    }
+
+    /** 按窗口类型返回规则作用域 key（Dialog / Popup / 系统悬浮窗）。 */
+    public static String scopeKeyForType(int windowType) {
+        if (windowType == WindowManager.LayoutParams.TYPE_APPLICATION
+                || windowType == WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG) {
+            return GmConstants.SCOPE_FLOATING_DIALOG;
+        }
+        if (windowType >= WindowManager.LayoutParams.FIRST_SUB_WINDOW
+                && windowType <= WindowManager.LayoutParams.LAST_SUB_WINDOW) {
+            return GmConstants.SCOPE_FLOATING_POPUP;
+        }
+        return GmConstants.SCOPE_FLOATING_OVERLAY;
+    }
+
+    /** 视图所在独立窗口的规则作用域 key；不在独立窗口时返回 null。 */
+    public static String scopeKeyForView(View view) {
+        View root = findRootFor(view);
+        if (root == null) return null;
+        return scopeKeyForType(getWindowType(root));
     }
 
     /** 当前仍存活且已附着的悬浮窗根视图列表。 */

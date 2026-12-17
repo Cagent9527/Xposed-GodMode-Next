@@ -13,8 +13,16 @@ public final class GmConstants {
     /** View Tag 标识 — GM 组件标记，用于遍历时跳过自身覆盖层视图 */
     public static final String TAG_GM_CMP = "gm_cmp";
 
-    /** 悬浮窗等独立 Window 的规则作用域 key（存于 ActRules 的 activityClass 键位） */
-    public static final String SCOPE_FLOATING_WINDOW = "$floating_window";
+    /** 独立 Window 的规则作用域前缀（存于 ActRules 的 activityClass 键位） */
+    public static final String SCOPE_FLOATING_PREFIX = "$floating:";
+    /** 系统悬浮窗（TYPE_APPLICATION_OVERLAY 等） */
+    public static final String SCOPE_FLOATING_OVERLAY = SCOPE_FLOATING_PREFIX + "overlay";
+    /** Dialog 窗口 */
+    public static final String SCOPE_FLOATING_DIALOG = SCOPE_FLOATING_PREFIX + "dialog";
+    /** PopupWindow 等子窗口 */
+    public static final String SCOPE_FLOATING_POPUP = SCOPE_FLOATING_PREFIX + "popup";
+    /** 兼容旧版：所有独立窗口共用的作用域（仍会应用到每类窗口） */
+    public static final String SCOPE_FLOATING_WINDOW = SCOPE_FLOATING_PREFIX + "all";
 
     /** 可重复匹配视图的最大结果数限制，防止 RecyclerView 等大量匹配时 OOM */
     public static final int MAX_REPEATABLE_RESULTS = 50;

@@ -372,4 +372,22 @@
     <string name="about_credit_original">Xposed-GodMode（kaisar945）</string>
     <string name="about_credit_summary">本项目基于该项目二次开发</string>
     <string name="about_credit_original_summary">最初的开创者</string>
+
+    <string name="rule_list_import">导入规则</string>
+    <string name="rule_list_import_done">已导入 %1$d 条规则</string>
+    <string name="rule_list_import_failed">导入失败</string>
+    <string name="rule_list_enable_selected">批量启用</string>
+    <string name="rule_list_disable_selected">批量停用</string>
+    <string name="rule_list_enable_done">已启用 %1$d 条规则</string>
+    <string name="rule_list_disable_done">已停用 %1$d 条规则</string>
+
+
+    <string name="accessibility_block_similar">屏蔽同类控件</string>
+    <string name="toast_no_similar_views">没有找到同类控件</string>
+    <string name="toast_block_similar_done">已屏蔽 %1$d 个同类控件</string>
+
+    <string name="accessibility_magnifier">放大镜</string>
+
+    <string name="open_lsp_manager">打开 LSPosed 管理器</string>
+    <string name="lsp_manager_not_found">未找到 LSPosed 管理器</string>
 </resources>

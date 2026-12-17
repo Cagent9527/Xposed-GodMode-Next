@@ -226,4 +226,22 @@
     <string name="toast_save_failed_rules_format">Failed: %s</string>
     <string name="toast_modifications_save_failed_format">Save failed: %s</string>
 
+
+    <string name="rule_list_import">Import rules</string>
+    <string name="rule_list_import_done">Imported %1$d rules</string>
+    <string name="rule_list_import_failed">Import failed</string>
+    <string name="rule_list_enable_selected">Enable</string>
+    <string name="rule_list_disable_selected">Disable</string>
+    <string name="rule_list_enable_done">Enabled %1$d rules</string>
+    <string name="rule_list_disable_done">Disabled %1$d rules</string>
+
+
+    <string name="accessibility_block_similar">Block similar</string>
+    <string name="toast_no_similar_views">No similar views found</string>
+    <string name="toast_block_similar_done">Blocked %1$d similar views</string>
+
+    <string name="accessibility_magnifier">Magnifier</string>
+
+    <string name="open_lsp_manager">Open LSPosed Manager</string>
+    <string name="lsp_manager_not_found">LSPosed Manager not found</string>
 </resources>

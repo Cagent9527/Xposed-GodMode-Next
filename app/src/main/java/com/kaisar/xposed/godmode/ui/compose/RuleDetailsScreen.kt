@@ -274,10 +274,7 @@ internal fun ruleInfoText(context: Context, rule: RuleRecord): String {
     sb.append(ruleTitle(context, rule)).append('\n')
     if (!rule.alias.isNullOrEmpty()) sb.append("别名: ").append(rule.alias).append('\n')
     sb.append("应用: ").append(rule.packageName).append('\n')
-    val scopeLabel = when (rule.getActivityClass()) {
-        GmConstants.SCOPE_FLOATING_WINDOW -> "悬浮窗"
-        else -> rule.getActivityClass() ?: ""
-    }
+    val scopeLabel = scopeDisplayName(rule.getActivityClass()).ifEmpty { rule.getActivityClass() ?: "" }
     sb.append("界面: ").append(scopeLabel).append('\n')
     sb.append("控件: ").append(rule.getViewClass() ?: "").append('\n')
     rule.getResourceName()?.takeIf { it.isNotEmpty() }?.let { sb.append("资源: ").append(it).append('\n') }
@@ -476,10 +473,7 @@ private fun RuleDetailsPage(
                 } else {
                     label
                 }
-                val activity = when (rule.getActivityClass()) {
-                    GmConstants.SCOPE_FLOATING_WINDOW -> "悬浮窗"
-                    else -> rule.getActivityClass()?.takeIf { it.isNotEmpty() } ?: "None"
-                }
+                val activity = scopeDisplayName(rule.getActivityClass()).ifEmpty { "None" }
                 val aliasSummary = rule.alias?.takeIf { it.isNotEmpty() }
                     ?: stringResource(R.string.rule_details_set_alias)
 

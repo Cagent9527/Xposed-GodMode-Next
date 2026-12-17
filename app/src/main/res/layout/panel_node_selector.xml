@@ -152,6 +152,26 @@
                         android:src="@null" />
 
                     <ImageButton
+                        android:id="@+id/block_similar"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:layout_gravity="center"
+                        android:layout_marginTop="4dp"
+                        android:background="@null"
+                        android:contentDescription="@string/accessibility_block_similar"
+                        android:src="@null" />
+
+                    <ImageButton
+                        android:id="@+id/magnifier"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:layout_gravity="center"
+                        android:layout_marginTop="4dp"
+                        android:background="@null"
+                        android:contentDescription="@string/accessibility_magnifier"
+                        android:src="@null" />
+
+                    <ImageButton
                         android:id="@+id/preview"
                         android:layout_width="48dp"
                         android:layout_height="48dp"
