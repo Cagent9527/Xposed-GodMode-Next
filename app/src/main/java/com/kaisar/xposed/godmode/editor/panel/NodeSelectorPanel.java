@@ -429,7 +429,7 @@ public class NodeSelectorPanel {
         mMaskView.setMaskOverlay(ViewTraversal.isInRecyclerView(selected)
                 ? GmConstants.OVERLAY_COLOR_ORANGE
                 : GmConstants.OVERLAY_COLOR_RED);
-        mMaskView.updateOverlayBounds(ViewUtils.getLocationInWindow(selected));
+        mMaskView.updateOverlayBounds(ViewUtils.getLocationInContainer(selected, mMaskView));
     }
 
     public boolean isModifySessionLocked() { return mModifySessionLocked; }

@@ -120,6 +120,28 @@ public final class ViewUtils {
     }
 
     /**
+     * 计算视图相对于参考视图（编辑器覆盖层所在容器）的位置矩形。
+     * <p>
+     * 悬浮窗控件与编辑器容器属于不同 Window，getLocationInWindow 返回的是各自窗口内坐标，
+     * 直接用会错位；这里统一通过屏幕坐标换算，确保同窗口与跨窗口都正确。
+     *
+     * @param v         目标视图
+     * @param reference 参考视图（MaskView / OutlineOverlay / ParticleView）
+     * @return 以 reference 左上角为原点的位置矩形
+     */
+    public static Rect getLocationInContainer(View v, View reference) {
+        int[] viewLocation = new int[2];
+        v.getLocationOnScreen(viewLocation);
+        int[] referenceLocation = new int[2];
+        if (reference != null) {
+            reference.getLocationOnScreen(referenceLocation);
+        }
+        int l = viewLocation[0] - referenceLocation[0];
+        int t = viewLocation[1] - referenceLocation[1];
+        return new Rect(l, t, l + v.getWidth(), t + v.getHeight());
+    }
+
+    /**
      * Generate a unique key for the view (activity name + depth path).
      *
      * @param view target view

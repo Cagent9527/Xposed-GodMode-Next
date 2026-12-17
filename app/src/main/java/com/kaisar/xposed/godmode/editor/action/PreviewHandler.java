@@ -120,7 +120,7 @@ public final class PreviewHandler {
         mIsPreviewing = false;
         if (onStateChanged != null) onStateChanged.run();
         if (maskView != null && selectedView != null) {
-            maskView.updateOverlayBounds(ViewUtils.getLocationInWindow(selectedView));
+            maskView.updateOverlayBounds(ViewUtils.getLocationInContainer(selectedView, maskView));
         }
     }
 }

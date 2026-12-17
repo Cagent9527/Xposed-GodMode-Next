@@ -40,6 +40,7 @@ import com.kaisar.xposed.godmode.ipc.contract.UndoResultParcel;
 import com.kaisar.xposed.godmode.ipc.contract.UndoStateParcel;
 import com.kaisar.xposed.godmode.util.BitmapUtils;
 import com.kaisar.xposed.godmode.engine.util.CommonUtils;
+import com.kaisar.xposed.godmode.util.FloatingWindowRegistry;
 import com.kaisar.xposed.godmode.util.GmResources;
 import com.kaisar.xposed.godmode.util.TaskExecutor;
 import com.kaisar.xposed.godmode.util.ViewUtils;
@@ -207,7 +208,7 @@ public final class EditorOrchestrator implements Property.OnPropertyChangeListen
                     if (previewing || target == null || !target.isAttachedToWindow()) {
                         mask.updateOverlayBounds(new Rect());
                     } else {
-                        mask.updateOverlayBounds(ViewUtils.getLocationInWindow(target));
+                        mask.updateOverlayBounds(ViewUtils.getLocationInContainer(target, mask));
                     }
                 }, this::captureWithoutEditorOverlays,
                 new PropertyEditorPanel.MutationListener() {
@@ -659,8 +660,14 @@ public final class EditorOrchestrator implements Property.OnPropertyChangeListen
     private void showNodeSelectPanel(final Activity activity,
             ActivityConfigurationSnapshot configurationSnapshot) {
         Logger.i(KEY_EVENT_TAG, "showNodeSelectPanel for " + activity.getPackageName());
-        List<WeakReference<View>> viewNodes = ViewTraversal.buildViewNodes(
-                activity.getWindow().getDecorView());
+        List<WeakReference<View>> viewNodes = new ArrayList<>(ViewTraversal.buildViewNodes(
+                activity.getWindow().getDecorView()));
+        // 纳入当前进程内所有独立 Window（悬浮窗/Dialog/PopupWindow）的可编辑控件
+        for (View floatingRoot : FloatingWindowRegistry.getActiveRoots()) {
+            if (floatingRoot == null || floatingRoot == activity.getWindow().getDecorView()) continue;
+            if (TAG_GM_CMP.equals(floatingRoot.getTag())) continue;
+            viewNodes.addAll(ViewTraversal.buildViewNodes(floatingRoot));
+        }
         final ViewGroup container = (ViewGroup) activity.getWindow().getDecorView();
         mNodePanel.show(viewNodes, activity, container, OVERLAY_COLOR, mSeekBarHandler,
                 configurationSnapshot);

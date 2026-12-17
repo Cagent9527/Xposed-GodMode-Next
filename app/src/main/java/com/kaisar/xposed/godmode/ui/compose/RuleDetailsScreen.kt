@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kaisar.xposed.godmode.R
 import com.kaisar.xposed.godmode.engine.rule.RemoveEffect
+import com.kaisar.xposed.godmode.engine.util.GmConstants
 import com.kaisar.xposed.godmode.rule.RuleRecord
 import com.kaisar.xposed.godmode.ui.EditModeController
 import com.kaisar.xposed.godmode.ui.model.SharedViewModel
@@ -273,7 +274,11 @@ internal fun ruleInfoText(context: Context, rule: RuleRecord): String {
     sb.append(ruleTitle(context, rule)).append('\n')
     if (!rule.alias.isNullOrEmpty()) sb.append("别名: ").append(rule.alias).append('\n')
     sb.append("应用: ").append(rule.packageName).append('\n')
-    sb.append("界面: ").append(rule.getActivityClass() ?: "").append('\n')
+    val scopeLabel = when (rule.getActivityClass()) {
+        GmConstants.SCOPE_FLOATING_WINDOW -> "悬浮窗"
+        else -> rule.getActivityClass() ?: ""
+    }
+    sb.append("界面: ").append(scopeLabel).append('\n')
     sb.append("控件: ").append(rule.getViewClass() ?: "").append('\n')
     rule.getResourceName()?.takeIf { it.isNotEmpty() }?.let { sb.append("资源: ").append(it).append('\n') }
     rule.getText()?.takeIf { it.isNotEmpty() }?.let { sb.append("文本: ").append(it).append('\n') }
@@ -471,7 +476,10 @@ private fun RuleDetailsPage(
                 } else {
                     label
                 }
-                val activity = rule.getActivityClass()?.takeIf { it.isNotEmpty() } ?: "None"
+                val activity = when (rule.getActivityClass()) {
+                    GmConstants.SCOPE_FLOATING_WINDOW -> "悬浮窗"
+                    else -> rule.getActivityClass()?.takeIf { it.isNotEmpty() } ?: "None"
+                }
                 val aliasSummary = rule.alias?.takeIf { it.isNotEmpty() }
                     ?: stringResource(R.string.rule_details_set_alias)
 

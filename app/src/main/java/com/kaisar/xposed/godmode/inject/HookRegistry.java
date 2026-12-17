@@ -12,6 +12,7 @@ import com.kaisar.xposed.godmode.engine.util.Logger;
 import com.kaisar.xposed.godmode.editor.EditorInteractionPort;
 import com.kaisar.xposed.godmode.inject.hooks.InteractionHooks;
 import com.kaisar.xposed.godmode.inject.hooks.LifecycleHooks;
+import com.kaisar.xposed.godmode.inject.hooks.WindowHooks;
 import com.kaisar.xposed.godmode.orchestrator.RepeatableRuleGate;
 
 import com.kaisar.xservicemanager.xposed.XposedHelpers;
@@ -32,6 +33,7 @@ public final class HookRegistry implements RepeatableRuleGate {
     private static volatile boolean sConfigChangedHookInstalled;
     private static volatile boolean sTouchHookInstalled;
     private static volatile boolean sKeyHookInstalled;
+    private static volatile boolean sWindowHookInstalled;
     private static volatile boolean sEventBusRegistered;
     private static volatile boolean sEditorEnabled;
     private static volatile boolean sRepeatableRulesEnabled;
@@ -98,9 +100,14 @@ public final class HookRegistry implements RepeatableRuleGate {
                                     (EditorInteractionPort) ModuleBootstrap.getEditorOrchestrator())));
         }
 
+        if (!sWindowHookInstalled) {
+            sWindowHookInstalled = install("WindowManagerImpl.addView", WindowHooks::install);
+        }
+
         sHooksRegistered = coreReady;
         Logger.i(TAG, "hook install result: core=" + sHooksRegistered
-                + ", touch=" + sTouchHookInstalled + ", key=" + sKeyHookInstalled);
+                + ", touch=" + sTouchHookInstalled + ", key=" + sKeyHookInstalled
+                + ", window=" + sWindowHookInstalled);
         return new HookInstallReport(sHooksRegistered, sTouchHookInstalled,
                 sKeyHookInstalled, sEventBusRegistered);
     }

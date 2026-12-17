@@ -6,6 +6,7 @@ import android.view.WindowManager;
 
 import com.kaisar.xposed.godmode.engine.EditorInteractionMode;
 import com.kaisar.xposed.godmode.engine.util.Logger;
+import com.kaisar.xposed.godmode.util.FloatingWindowRegistry;
 import com.kaisar.xposed.godmode.util.ViewUtils;
 
 import java.lang.reflect.Field;
@@ -43,6 +44,8 @@ public final class TouchEventHandler {
     }
 
     private boolean isEditableWindow(View view) {
+        // 悬浮窗（独立 Window）控件允许直接点选，即使其窗口类型落在系统窗口区间
+        if (FloatingWindowRegistry.isInFloatingWindow(view)) return true;
         WindowManager.LayoutParams attributes = getWindowLayoutParams(view);
         if (attributes == null) return false;
         int type = attributes.type;

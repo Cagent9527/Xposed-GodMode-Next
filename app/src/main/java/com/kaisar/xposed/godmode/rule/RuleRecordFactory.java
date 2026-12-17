@@ -17,7 +17,9 @@ import com.kaisar.xposed.godmode.engine.matcher.ViewTraversal;
 import com.kaisar.xposed.godmode.engine.rule.MatchSpec;
 import com.kaisar.xposed.godmode.engine.rule.ModifyEffect;
 import com.kaisar.xposed.godmode.engine.rule.RemoveEffect;
+import com.kaisar.xposed.godmode.engine.util.GmConstants;
 import com.kaisar.xposed.godmode.engine.util.Logger;
+import com.kaisar.xposed.godmode.util.FloatingWindowRegistry;
 import com.kaisar.xposed.godmode.util.ViewUtils;
 
 import java.util.Objects;
@@ -32,7 +34,13 @@ public final class RuleRecordFactory {
     static RuleRecord makeRule(View view, boolean isInfoFlowMode)
             throws PackageManager.NameNotFoundException {
         Activity activity = ViewUtils.getAttachedActivityFromView(view);
-        Objects.requireNonNull(activity, "Can't find attached activity");
+        boolean floating = FloatingWindowRegistry.isInFloatingWindow(view);
+        if (!floating) {
+            Objects.requireNonNull(activity, "Can't find attached activity");
+        }
+        String activityClass = floating
+                ? GmConstants.SCOPE_FLOATING_WINDOW
+                : activity.getComponentName().getClassName();
         Context context = view.getContext();
         int[] location = new int[2];
         view.getLocationInWindow(location);
@@ -46,7 +54,7 @@ public final class RuleRecordFactory {
                 context.getPackageName(), info.versionName, info.versionCode, BuildConfig.VERSION_CODE,
                 "", alias, location[0], location[1], view.getWidth(), view.getHeight(),
                 System.currentTimeMillis(), 0, 0, 1f, null, -1f,
-                captureMatchSpec(view, activity, text, description, isInfoFlowMode),
+                captureMatchSpec(view, activityClass, text, description, isInfoFlowMode),
                 RemoveEffect.of(View.INVISIBLE));
     }
 
@@ -85,7 +93,7 @@ public final class RuleRecordFactory {
         rule.height = view.getHeight();
     }
 
-    private static MatchSpec captureMatchSpec(View view, Activity activity, String text,
+    private static MatchSpec captureMatchSpec(View view, String activityClass, String text,
                                               String description, boolean isInfoFlowMode) {
         Resources resources = view.getResources();
         String resourceName = null;
@@ -96,7 +104,7 @@ public final class RuleRecordFactory {
         }
         MatchSpec.Builder builder = new MatchSpec.Builder()
                 .depth(ViewUtils.getViewHierarchyDepth(view))
-                .activityClass(activity.getComponentName().getClassName())
+                .activityClass(activityClass)
                 .viewClass(view.getClass().getName())
                 .resourceName(resourceName)
                 .text(text)

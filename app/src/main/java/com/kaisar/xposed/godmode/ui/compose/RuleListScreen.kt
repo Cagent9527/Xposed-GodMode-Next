@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.preference.PreferenceManager
 import com.kaisar.xposed.godmode.R
+import com.kaisar.xposed.godmode.engine.util.GmConstants
 import com.kaisar.xposed.godmode.engine.util.Logger
 import com.kaisar.xposed.godmode.rule.RuleRecord
 import com.kaisar.xposed.godmode.ui.model.SharedViewModel
@@ -815,7 +816,11 @@ private fun rulesToJson(rules: List<RuleRecord>): String {
 internal fun ruleTitle(context: Context, rule: RuleRecord): String {
     val type = context.getString(if (rule.isRemoveRule()) R.string.rule_type_remove else R.string.rule_type_modify)
     val activityClass = rule.getActivityClass()
-    val activityName = if (activityClass == null) "" else activityClass.substring(activityClass.lastIndexOf('.') + 1)
+    val activityName = when (activityClass) {
+        null -> ""
+        GmConstants.SCOPE_FLOATING_WINDOW -> "悬浮窗"
+        else -> activityClass.substring(activityClass.lastIndexOf('.') + 1)
+    }
     return "[" + type + "] " + context.getString(R.string.field_activity, activityName)
 }
 

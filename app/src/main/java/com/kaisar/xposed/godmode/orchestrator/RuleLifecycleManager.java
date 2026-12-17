@@ -14,11 +14,14 @@ import com.kaisar.xposed.godmode.engine.event.Subscribe;
 import com.kaisar.xposed.godmode.engine.rule.RuleDiff;
 import com.kaisar.xposed.godmode.engine.matcher.CompositeMatcher;
 import com.kaisar.xposed.godmode.engine.matcher.Matcher;
+import com.kaisar.xposed.godmode.engine.matcher.ViewTraversal;
+import com.kaisar.xposed.godmode.engine.util.GmConstants;
 import com.kaisar.xposed.godmode.engine.util.Logger;
 import com.kaisar.xposed.godmode.engine.util.Preconditions;
 import com.kaisar.xposed.godmode.orchestrator.ViewController;
 import com.kaisar.xposed.godmode.rule.ActRules;
 import com.kaisar.xposed.godmode.rule.RuleRecord;
+import com.kaisar.xposed.godmode.util.FloatingWindowRegistry;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -70,6 +73,15 @@ public final class RuleLifecycleManager implements RecyclerBindingPort {
 
     /** 防抖重应用待办 */
     private final Map<Activity, Runnable> mPendingReapply = new WeakHashMap<>();
+
+    /** 已注册 OnGlobalLayoutListener 的悬浮窗（独立 Window）根视图 */
+    private final WeakHashMap<View, FloatingWindowLayoutListener> mFloatingWindows = new WeakHashMap<>();
+
+    /** 悬浮窗作用域 ViewController（按根视图隔离 Applier 缓存） */
+    private final WeakHashMap<View, ViewController> mFloatingControllers = new WeakHashMap<>();
+
+    /** 悬浮窗防抖重应用待办 */
+    private final Map<View, Runnable> mPendingFloatingReapply = new WeakHashMap<>();
 
     /** 防抖 Handler（主线程） */
     private final Handler mDebounceHandler = new Handler(Looper.getMainLooper());
@@ -342,6 +354,11 @@ public final class RuleLifecycleManager implements RecyclerBindingPort {
                 vc.invalidateMatcherCache();
             }
         }
+        for (ViewController vc : mFloatingControllers.values()) {
+            if (vc != null) {
+                vc.invalidateMatcherCache();
+            }
+        }
     }
 
     @Override
@@ -402,6 +419,10 @@ public final class RuleLifecycleManager implements RecyclerBindingPort {
     // ===================================================================
 
     private void revokeRulesForActivities(ActRules toRevoke) {
+        List<RuleRecord> floatingRules = toRevoke.get(GmConstants.SCOPE_FLOATING_WINDOW);
+        if (floatingRules != null && !floatingRules.isEmpty()) {
+            revokeFloatingRules(floatingRules);
+        }
         forEachMatchingActivity(toRevoke, (activity, rules) -> {
             List<RuleRecord> revRemove = new ArrayList<>();
             List<RuleRecord> revModify = new ArrayList<>();
@@ -427,6 +448,10 @@ public final class RuleLifecycleManager implements RecyclerBindingPort {
     }
 
     private void applyRulesForActivities(ActRules rules) {
+        List<RuleRecord> floatingRules = rules.get(GmConstants.SCOPE_FLOATING_WINDOW);
+        if (floatingRules != null && !floatingRules.isEmpty()) {
+            applyFloatingRules(floatingRules);
+        }
         forEachMatchingActivity(rules, (activity, ruleList) -> {
             if (!ruleList.isEmpty()) {
                 ViewController vc = getViewController(activity);
@@ -442,6 +467,148 @@ public final class RuleLifecycleManager implements RecyclerBindingPort {
     private void scheduleReapplyForActivities(ActRules rules) {
         forEachMatchingActivity(rules, (activity, ruleList) ->
                 scheduleRuleReapplication(activity));
+        scheduleReapplyForFloating();
+    }
+
+    // ===================================================================
+    // 悬浮窗（独立 Window）规则应用
+    // ===================================================================
+
+    /** 由 WindowHooks 在独立窗口 addView 后调用，登记根视图并应用悬浮窗规则。 */
+    public void onFloatingWindowAdded(final View rootView) {
+        if (rootView == null) return;
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mDebounceHandler.post(() -> onFloatingWindowAdded(rootView));
+            return;
+        }
+        if (GmConstants.TAG_GM_CMP.equals(rootView.getTag())) return;
+        if (mFloatingWindows.containsKey(rootView)) return;
+        FloatingWindowLayoutListener listener = new FloatingWindowLayoutListener(rootView);
+        try {
+            rootView.getViewTreeObserver().addOnGlobalLayoutListener(listener);
+        } catch (Throwable failure) {
+            Logger.w(TAG, "floating window layout listener attach failed", failure);
+            listener.dispose();
+            return;
+        }
+        mFloatingWindows.put(rootView, listener);
+        mFloatingControllers.put(rootView,
+                new ViewController(GmConstants.SCOPE_FLOATING_WINDOW, BinderImageLoader.getDefault()));
+        rootView.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) { }
+            @Override public void onViewDetachedFromWindow(View v) {
+                FloatingWindowRegistry.unregisterRoot(v);
+                onFloatingWindowRemoved(v);
+            }
+        });
+        rootView.post(listener::applyRuleIfMatchCondition);
+        scheduleFloatingReapplication(rootView);
+        Logger.i(TAG, "floating window attached root=" + rootView.getClass().getName());
+    }
+
+    /** 悬浮窗根视图销毁/移除时清理绑定。 */
+    public void onFloatingWindowRemoved(final View rootView) {
+        if (rootView == null) return;
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mDebounceHandler.post(() -> onFloatingWindowRemoved(rootView));
+            return;
+        }
+        FloatingWindowLayoutListener listener = mFloatingWindows.remove(rootView);
+        if (listener != null) {
+            try {
+                ViewTreeObserver observer = rootView.getViewTreeObserver();
+                if (observer != null && observer.isAlive()) {
+                    observer.removeOnGlobalLayoutListener(listener);
+                }
+            } catch (Throwable ignored) { }
+            listener.dispose();
+        }
+        ViewController vc = mFloatingControllers.remove(rootView);
+        if (vc != null) {
+            vc.clearBlockedCache();
+            Matcher matcher = vc.getMatcher();
+            if (matcher instanceof CompositeMatcher) {
+                ((CompositeMatcher) matcher).invalidateRecyclerCache();
+            }
+        }
+        synchronized (mPendingFloatingReapply) {
+            Runnable r = mPendingFloatingReapply.remove(rootView);
+            if (r != null) mDebounceHandler.removeCallbacks(r);
+        }
+    }
+
+    /** 获取目标视图所在悬浮窗的控制器；不在悬浮窗内或尚未登记时返回 null。 */
+    public ViewController getFloatingViewControllerForView(View view) {
+        if (view == null) return null;
+        try {
+            View root = ViewTraversal.findTopParentView(view);
+            if (root == null) return null;
+            return mFloatingControllers.get(root);
+        } catch (Throwable failure) {
+            return null;
+        }
+    }
+
+    private void revokeFloatingRules(List<RuleRecord> rules) {
+        if (rules == null || rules.isEmpty()) return;
+        List<RuleRecord> revRemove = new ArrayList<>();
+        List<RuleRecord> revModify = new ArrayList<>();
+        for (RuleRecord r : rules) {
+            if (r.isModifyRule()) revModify.add(r);
+            else revRemove.add(r);
+        }
+        for (Map.Entry<View, FloatingWindowLayoutListener> entry
+                : new ArrayList<>(mFloatingWindows.entrySet())) {
+            View root = entry.getKey();
+            FloatingWindowLayoutListener listener = entry.getValue();
+            if (root == null || listener == null || listener.isDisposed()) continue;
+            ViewController vc = mFloatingControllers.get(root);
+            if (vc == null) continue;
+            if (!revRemove.isEmpty()) vc.revokeRuleBatch(root, revRemove);
+            if (!revModify.isEmpty()) vc.revokeRuleBatch(root, revModify);
+        }
+    }
+
+    private void applyFloatingRules(List<RuleRecord> rules) {
+        if (rules == null || rules.isEmpty()) return;
+        for (Map.Entry<View, FloatingWindowLayoutListener> entry
+                : new ArrayList<>(mFloatingWindows.entrySet())) {
+            View root = entry.getKey();
+            FloatingWindowLayoutListener listener = entry.getValue();
+            if (root == null || listener == null || listener.isDisposed()) continue;
+            ViewController vc = mFloatingControllers.get(root);
+            if (vc != null) vc.applyRuleBatch(root, rules);
+        }
+    }
+
+    private void scheduleReapplyForFloating() {
+        for (Map.Entry<View, FloatingWindowLayoutListener> entry
+                : new ArrayList<>(mFloatingWindows.entrySet())) {
+            View root = entry.getKey();
+            FloatingWindowLayoutListener listener = entry.getValue();
+            if (root != null && listener != null && !listener.isDisposed()) {
+                scheduleFloatingReapplication(root);
+            }
+        }
+    }
+
+    private void scheduleFloatingReapplication(final View rootView) {
+        if (rootView == null) return;
+        synchronized (mPendingFloatingReapply) {
+            Runnable existing = mPendingFloatingReapply.get(rootView);
+            if (existing != null) mDebounceHandler.removeCallbacks(existing);
+            Runnable r = () -> {
+                synchronized (mPendingFloatingReapply) {
+                    mPendingFloatingReapply.remove(rootView);
+                }
+                FloatingWindowLayoutListener listener = mFloatingWindows.get(rootView);
+                if (listener != null && !listener.isDisposed()) {
+                    listener.applyRuleIfMatchCondition();
+                }
+            };
+            mPendingFloatingReapply.put(rootView, r);
+            mDebounceHandler.postDelayed(r, REAPPLY_DEBOUNCE_MS);
+        }
     }
 
     // ===================================================================
@@ -584,6 +751,84 @@ public final class RuleLifecycleManager implements RecyclerBindingPort {
             result.put(entry.getKey(), rules);
         }
         return result;
+    }
+
+    // ===================================================================
+    // FloatingWindowLayoutListener — 悬浮窗根视图布局监听
+    // ===================================================================
+
+    /** 悬浮窗根视图全局布局监听：布局变化时重新应用悬浮窗作用域规则。 */
+    final class FloatingWindowLayoutListener implements ViewTreeObserver.OnGlobalLayoutListener {
+
+        final WeakReference<View> rootReference;
+        private volatile boolean mApplying;
+        private volatile boolean mDisposed;
+        volatile boolean mSelfTriggeredLayout;
+
+        FloatingWindowLayoutListener(View root) {
+            rootReference = new WeakReference<>(root);
+        }
+
+        @Override
+        public void onGlobalLayout() {
+            if (mDisposed) return;
+            if (mApplying) return;
+            if (mSelfTriggeredLayout) {
+                mSelfTriggeredLayout = false;
+                return;
+            }
+            applyRuleIfMatchCondition();
+        }
+
+        void onRuleApplied() {
+            if (!mDisposed) mSelfTriggeredLayout = true;
+        }
+
+        void applyRuleIfMatchCondition() {
+            if (mDisposed || mApplying) return;
+            mApplying = true;
+            try {
+                View root = rootReference.get();
+                if (mDisposed || root == null || !root.isAttachedToWindow()
+                        || mFloatingWindows.get(root) != this) {
+                    resetGuards();
+                    return;
+                }
+                List<RuleRecord> rules = RuleManager.isInitialized()
+                        ? RuleManager.get().viewRules().get(GmConstants.SCOPE_FLOATING_WINDOW)
+                        : null;
+                if (rules != null && !rules.isEmpty()) {
+                    ViewController vc = mFloatingControllers.get(root);
+                    if (vc == null) {
+                        resetGuards();
+                        return;
+                    }
+                    vc.applyRuleBatch(root, rules, () -> mApplying = false, this::onRuleApplied);
+                } else {
+                    resetGuards();
+                }
+            } catch (Throwable e) {
+                Logger.w(TAG, "floating applyRuleIfMatchCondition failed", e);
+                mApplying = false;
+            } finally {
+                mApplying = false;
+            }
+        }
+
+        private void resetGuards() {
+            mApplying = false;
+            mSelfTriggeredLayout = false;
+        }
+
+        boolean isDisposed() {
+            return mDisposed;
+        }
+
+        void dispose() {
+            mDisposed = true;
+            rootReference.clear();
+            resetGuards();
+        }
     }
 
     // ===================================================================

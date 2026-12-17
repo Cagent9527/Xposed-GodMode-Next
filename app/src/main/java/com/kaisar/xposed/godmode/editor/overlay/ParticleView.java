@@ -70,10 +70,14 @@ public final class ParticleView extends View implements OverlayWidget {
                 || (mParticleAnimator != null && mParticleAnimator.isRunning())) return;
         view.post(() -> {
             int[] location = new int[2];
-            view.getLocationInWindow(location);
-            Rect rect = new Rect(location[0], location[1],
-                    location[0] + view.getMeasuredWidth(),
-                    location[1] + view.getMeasuredHeight());
+            view.getLocationOnScreen(location);
+            int[] selfLocation = new int[2];
+            getLocationOnScreen(selfLocation);
+            int left = location[0] - selfLocation[0];
+            int top = location[1] - selfLocation[1];
+            Rect rect = new Rect(left, top,
+                    left + view.getMeasuredWidth(),
+                    top + view.getMeasuredHeight());
             Bitmap cacheBitmap = getCacheBitmapFromView(view);
             mParticles = Particle.generateParticles(cacheBitmap, rect);
             mParticleAnimator = ValueAnimator.ofFloat(0.0f, 1.0f);

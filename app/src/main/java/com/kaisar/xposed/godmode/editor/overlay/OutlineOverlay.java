@@ -97,9 +97,12 @@ public final class OutlineOverlay extends View implements OverlayWidget {
             if (TAG_GM_CMP.equals(v.getTag())) continue;
             if (!v.isAttachedToWindow()) continue;
             if (v.getWidth() <= 0 || v.getHeight() <= 0) continue;
-            v.getLocationInWindow(mLocation);
-            mRect.set(mLocation[0], mLocation[1],
-                    mLocation[0] + v.getWidth(), mLocation[1] + v.getHeight());
+            v.getLocationOnScreen(mLocation);
+            int[] selfLocation = new int[2];
+            getLocationOnScreen(selfLocation);
+            int left = mLocation[0] - selfLocation[0];
+            int top = mLocation[1] - selfLocation[1];
+            mRect.set(left, top, left + v.getWidth(), top + v.getHeight());
             if (mRect.right <= 0 || mRect.bottom <= 0
                     || mRect.left >= width || mRect.top >= height) {
                 continue;

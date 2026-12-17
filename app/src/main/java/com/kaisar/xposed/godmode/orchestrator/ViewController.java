@@ -88,6 +88,12 @@ public final class ViewController {
         this.mImageLoader = null;
     }
 
+    /** 独立窗口/自定义作用域构造（悬浮窗规则使用常量作用域键隔离 Applier 缓存） */
+    public ViewController(String scopeKey, ModifyApplier.ImageLoader imageLoader) {
+        this.mActivityClassName = scopeKey;
+        this.mImageLoader = imageLoader;
+    }
+
     /**
      * 创建 Activity 级 ViewController 实例。
      * <p>
@@ -207,7 +213,32 @@ public final class ViewController {
             Runnable onPhysicalWrite) {
         ViewGroup decorView = activity != null && activity.getWindow() != null
                 ? (ViewGroup) activity.getWindow().getDecorView() : null;
-        if (decorView == null) {
+        applyRuleBatch((View) decorView, rules, onComplete, onPhysicalWrite);
+    }
+
+    /** 以任意窗口根视图为根批量应用规则（Activity DecorView / 悬浮窗根视图）。 */
+    public void applyRuleBatch(View rootView, List<RuleRecord> rules) {
+        applyRuleBatch(rootView, rules, null, null);
+    }
+
+    /** 以任意窗口根视图为根批量应用规则，并在完成后回调。 */
+    public void applyRuleBatch(View rootView, List<RuleRecord> rules, Runnable onComplete) {
+        applyRuleBatch(rootView, rules, onComplete, null);
+    }
+
+    /**
+     * 批量应用规则，并在某条规则实际写入 View 后通知调用方。
+     * <p>
+     * 该回调仅用于运行时反馈，不改变公开批量 API 的行为。调用方应保持回调轻量，
+     * 并自行捕获需要隔离的异常。
+     */
+    void applyRuleBatch(View rootView, List<RuleRecord> rules, Runnable onComplete,
+            Runnable onPhysicalWrite) {
+        if (rootView == null) {
+            if (onComplete != null) onComplete.run();
+            return;
+        }
+        if (rules == null || rules.isEmpty()) {
             if (onComplete != null) onComplete.run();
             return;
         }
@@ -227,7 +258,7 @@ public final class ViewController {
         if (!batchSpecs.isEmpty()) {
             try {
                 Map<Integer, List<View>> batchResults =
-                        getMatcher().matchAllViewsBatch(decorView, batchSpecs);
+                        getMatcher().matchAllViewsBatch(rootView, batchSpecs);
                 for (Map.Entry<Integer, List<View>> entry : batchResults.entrySet()) {
                     RuleRecord rule = batchRules.get(entry.getKey());
                     for (View v : entry.getValue()) {
@@ -243,7 +274,7 @@ public final class ViewController {
         for (RuleRecord rule : rules) {
             if (rule.isRepeatable()) continue;
             try {
-                View view = getMatcher().matchView(decorView,
+                View view = getMatcher().matchView(rootView,
                         rule.getMatchSpec());
                 if (view != null) {
                     pending.add(new MatchTask(view, rule));
@@ -320,12 +351,17 @@ public final class ViewController {
     public void revokeRuleBatch(Activity activity, List<RuleRecord> rules) {
         ViewGroup decorView = activity != null && activity.getWindow() != null
                 ? (ViewGroup) activity.getWindow().getDecorView() : null;
-        if (decorView == null) return;
+        revokeRuleBatch((View) decorView, rules);
+    }
+
+    /** 以任意窗口根视图为根批量撤销规则（Activity DecorView / 悬浮窗根视图）。 */
+    public void revokeRuleBatch(View rootView, List<RuleRecord> rules) {
+        if (rootView == null || rules == null) return;
         for (RuleRecord rule : rules) {
             try {
                 if (revokeRememberedTargets(rule)) continue;
                 if (rule.isRepeatable()) {
-                    List<View> views = getMatcher().matchAllViews(decorView, rule.getMatchSpec());
+                    List<View> views = getMatcher().matchAllViews(rootView, rule.getMatchSpec());
                     if (views != null) {
                         for (View v : views) {
                             if (v != null) revokeRule(v, rule);
@@ -333,10 +369,10 @@ public final class ViewController {
                     }
                     continue;
                 }
-                View view = getMatcher().matchView(decorView, rule.getMatchSpec());
+                View view = getMatcher().matchView(rootView, rule.getMatchSpec());
                 if (view == null) {
-                    Logger.w(TAG, "revoke rule failed activity="
-                            + (activity == null ? "null" : activity.getClass().getName())
+                    Logger.w(TAG, "revoke rule failed root="
+                            + rootView.getClass().getName()
                             + " reason=no_matching_view");
                     continue;
                 }

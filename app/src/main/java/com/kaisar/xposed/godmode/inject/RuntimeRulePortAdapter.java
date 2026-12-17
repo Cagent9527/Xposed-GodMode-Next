@@ -51,12 +51,19 @@ public final class RuntimeRulePortAdapter implements RuntimeRulePort {
 
         @Override
         public boolean applyRule(View target, RuleRecord rule) {
-            return mController.applyRule(target, rule);
+            return controllerFor(target).applyRule(target, rule);
         }
 
         @Override
         public void revokeRule(View target, RuleRecord rule) {
-            mController.revokeRule(target, rule);
+            controllerFor(target).revokeRule(target, rule);
+        }
+
+        /** 悬浮窗目标使用其所属窗口的控制器，保证 apply/revoke 落到同一 applier 缓存。 */
+        private ViewController controllerFor(View target) {
+            ViewController floating = RuleLifecycleManager.getInstance()
+                    .getFloatingViewControllerForView(target);
+            return floating != null ? floating : mController;
         }
     }
 }

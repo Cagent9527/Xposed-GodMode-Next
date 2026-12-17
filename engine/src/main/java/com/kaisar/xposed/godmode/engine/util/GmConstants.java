@@ -13,6 +13,9 @@ public final class GmConstants {
     /** View Tag 标识 — GM 组件标记，用于遍历时跳过自身覆盖层视图 */
     public static final String TAG_GM_CMP = "gm_cmp";
 
+    /** 悬浮窗等独立 Window 的规则作用域 key（存于 ActRules 的 activityClass 键位） */
+    public static final String SCOPE_FLOATING_WINDOW = "$floating_window";
+
     /** 可重复匹配视图的最大结果数限制，防止 RecyclerView 等大量匹配时 OOM */
     public static final int MAX_REPEATABLE_RESULTS = 50;
 
