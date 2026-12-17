@@ -294,6 +294,7 @@ public class NodeSelectorPanel {
             } else {
                 mMagnifierView.clearCapture();
             }
+            mMagnifierView.invalidate();
         });
 
         // 预览按钮
@@ -717,7 +718,7 @@ public class NodeSelectorPanel {
             {R.id.exchange, R.drawable.exchange},
             {R.id.block, R.drawable.ic_block},
             {R.id.block_similar, R.drawable.ic_block},
-            {R.id.magnifier, R.drawable.ic_preview},
+            {R.id.magnifier, R.drawable.ic_magnifier},
             {R.id.undo, R.drawable.ic_undo},
             {R.id.Up, R.drawable.up},
             {R.id.Down, R.drawable.down},

@@ -244,4 +244,11 @@
 
     <string name="open_lsp_manager">Open LSPosed Manager</string>
     <string name="lsp_manager_not_found">LSPosed Manager not found</string>
+
+    <string name="toolbar_block">Block</string>
+    <string name="toolbar_block_similar">Similar</string>
+    <string name="toolbar_preview">Preview</string>
+    <string name="toolbar_modify">Modify</string>
+    <string name="toolbar_modify_preview">ModPreview</string>
+    <string name="toolbar_undo">Undo</string>
 </resources>

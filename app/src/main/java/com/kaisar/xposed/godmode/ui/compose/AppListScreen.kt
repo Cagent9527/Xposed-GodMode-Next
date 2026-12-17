@@ -296,11 +296,27 @@ fun AppsTab(
                     onClick = {
                         val launched = try {
                             val pm = context.packageManager
-                            val intent = pm.getLaunchIntentForPackage("org.lsposed.manager")
-                                ?: pm.getLaunchIntentForPackage("com.lsposed.manager")
-                            if (intent != null) {
-                                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                context.startActivity(intent)
+                            val pkg = when {
+                                pm.getLaunchIntentForPackage("org.lsposed.manager") != null -> "org.lsposed.manager"
+                                pm.getLaunchIntentForPackage("com.lsposed.manager") != null -> "com.lsposed.manager"
+                                else -> null
+                            }
+                            if (pkg != null) {
+                                // 定位到 LSPosed 中本模块的作用域页面
+                                val scopeIntent = Intent().apply {
+                                    setClassName(pkg, "org.lsposed.manager.ui.activity.ModuleScopeActivity")
+                                    putExtra("module_pkg_name", context.packageName)
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                try {
+                                    context.startActivity(scopeIntent)
+                                } catch (e: Exception) {
+                                    val fallback = Intent().apply {
+                                        setClassName(pkg, "org.lsposed.manager.ui.activity.ModuleScopeActivity")
+                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    }
+                                    context.startActivity(fallback)
+                                }
                                 true
                             } else false
                         } catch (e: Exception) { false }
@@ -313,7 +329,7 @@ fun AppsTab(
                     modifier = Modifier.size(40.dp),
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_miuix_more),
+                        painter = painterResource(R.drawable.ic_lsp_open),
                         contentDescription = stringResource(R.string.open_lsp_manager),
                         modifier = Modifier.size(22.dp),
                     )

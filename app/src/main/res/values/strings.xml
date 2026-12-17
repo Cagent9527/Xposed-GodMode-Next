@@ -390,4 +390,11 @@
 
     <string name="open_lsp_manager">打开 LSPosed 管理器</string>
     <string name="lsp_manager_not_found">未找到 LSPosed 管理器</string>
+
+    <string name="toolbar_block">屏蔽</string>
+    <string name="toolbar_block_similar">同类屏蔽</string>
+    <string name="toolbar_preview">预览</string>
+    <string name="toolbar_modify">修改</string>
+    <string name="toolbar_modify_preview">修改预览</string>
+    <string name="toolbar_undo">撤销</string>
 </resources>

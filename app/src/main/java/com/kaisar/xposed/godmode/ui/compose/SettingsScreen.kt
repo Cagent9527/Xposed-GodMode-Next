@@ -14,6 +14,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -425,23 +428,43 @@ fun SettingsScreen(
                         )
                     }
                     HorizontalDivider(modifier = Modifier.padding(start = 16.dp, end = 16.dp))
-                    BasicComponent(
-                        title = stringResource(R.string.settings_toolbar_side),
-                        summary = stringResource(
-                            if (sideDraft) R.string.settings_toolbar_side_left
-                            else R.string.settings_toolbar_side_right,
-                        ),
-                        endActions = {
-                            Switch(
-                                checked = sideDraft,
-                                onCheckedChange = { checked ->
-                                    sideDraft = checked
-                                    setToolbarToken(TOKEN_SIDE, if (checked) "left" else null)
-                                    hiddenToolbar = loadAuthoritativeHiddenItems(context)
-                                },
-                            )
-                        },
-                    )
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                        Text(
+                            text = stringResource(R.string.settings_toolbar_side),
+                            fontSize = 15.sp,
+                            color = MiuixTheme.colorScheme.onSurface,
+                        )
+                        Spacer(Modifier.size(8.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(true to R.string.settings_toolbar_side_left, false to R.string.settings_toolbar_side_right)
+                                .forEach { (isLeft, labelRes) ->
+                                    val selected = sideDraft == isLeft
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(
+                                                if (selected) MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                                else MiuixTheme.colorScheme.surfaceContainerHigh,
+                                            )
+                                            .clickable {
+                                                sideDraft = isLeft
+                                                setToolbarToken(TOKEN_SIDE, if (isLeft) "left" else null)
+                                                hiddenToolbar = loadAuthoritativeHiddenItems(context)
+                                            }
+                                            .padding(vertical = 10.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = stringResource(labelRes),
+                                            fontSize = 13.sp,
+                                            color = if (selected) MiuixTheme.colorScheme.primary
+                                            else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        )
+                                    }
+                                }
+                        }
+                    }
                     HorizontalDivider(modifier = Modifier.padding(start = 16.dp, end = 16.dp))
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
                         Text(
@@ -450,7 +473,14 @@ fun SettingsScreen(
                             color = MiuixTheme.colorScheme.onSurface,
                         )
                         Spacer(Modifier.size(8.dp))
-                        ToolbarStylePreview(scale = scaleDraft, alpha = alphaDraft, leftSide = sideDraft)
+                        ToolbarStylePreview(
+                            scale = scaleDraft,
+                            alpha = alphaDraft,
+                            leftSide = sideDraft,
+                            showInfoFlow = !hiddenToolbar.contains(toolbarKeys[0]),
+                            showRemove = !hiddenToolbar.contains(toolbarKeys[1]),
+                            showModify = !hiddenToolbar.contains(toolbarKeys[2]),
+                        )
                     }
                 }
             }
@@ -648,11 +678,18 @@ private fun readLegacyToolbarValue(sp: SharedPreferences): String {
 
 /** 工具条外观预览：按当前缩放 / 透明度 / 左右侧实时渲染一个迷你工具条。 */
 @Composable
-private fun ToolbarStylePreview(scale: Float, alpha: Float, leftSide: Boolean) {
+private fun ToolbarStylePreview(
+    scale: Float,
+    alpha: Float,
+    leftSide: Boolean,
+    showInfoFlow: Boolean,
+    showRemove: Boolean,
+    showModify: Boolean,
+) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(200.dp)
+            .height(300.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(MiuixTheme.colorScheme.surfaceContainerHigh),
     ) {
@@ -666,31 +703,54 @@ private fun ToolbarStylePreview(scale: Float, alpha: Float, leftSide: Boolean) {
                     scaleY = scale
                     this.alpha = alpha
                 }
-                .width(58.dp)
-                .clip(RoundedCornerShape(20.dp))
+                .width(64.dp)
+                .clip(RoundedCornerShape(24.dp))
                 .background(MiuixTheme.colorScheme.surface)
                 .padding(vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            listOf(
-                R.string.toolbar_info_flow_mode,
-                R.string.toolbar_remove_mode,
-                R.string.toolbar_modify_mode,
-            ).forEach { labelRes ->
-                Box(
-                    modifier = Modifier
-                        .padding(vertical = 2.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MiuixTheme.colorScheme.secondaryContainer)
-                        .padding(horizontal = 4.dp, vertical = 6.dp),
-                ) {
-                    Text(
-                        text = stringResource(labelRes),
-                        fontSize = 8.sp,
-                        color = MiuixTheme.colorScheme.onSurface,
-                    )
-                }
+            // 与真实 panel_node_selector 的 action_group 一致：模式按钮 + 展开的子菜单按钮 + undo
+            if (showInfoFlow) {
+                PreviewToolbarButton(R.string.toolbar_info_flow_mode)
+                Spacer(Modifier.size(4.dp))
             }
+            if (showRemove) {
+                PreviewToolbarButton(R.string.toolbar_remove_mode)
+                Spacer(Modifier.size(4.dp))
+                PreviewToolbarButton(R.string.toolbar_block, icon = true)
+                Spacer(Modifier.size(4.dp))
+                PreviewToolbarButton(R.string.toolbar_block_similar, icon = true)
+                Spacer(Modifier.size(4.dp))
+                PreviewToolbarButton(R.string.toolbar_preview, icon = true)
+                Spacer(Modifier.size(4.dp))
+            }
+            if (showModify) {
+                PreviewToolbarButton(R.string.toolbar_modify_mode)
+                Spacer(Modifier.size(4.dp))
+                PreviewToolbarButton(R.string.toolbar_modify, icon = true)
+                Spacer(Modifier.size(4.dp))
+                PreviewToolbarButton(R.string.toolbar_modify_preview, icon = true)
+                Spacer(Modifier.size(4.dp))
+            }
+            PreviewToolbarButton(R.string.toolbar_undo, icon = true)
         }
+    }
+}
+
+@Composable
+private fun PreviewToolbarButton(labelRes: Int, icon: Boolean = false) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(MiuixTheme.colorScheme.secondaryContainer)
+            .padding(horizontal = 4.dp, vertical = if (icon) 7.dp else 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = stringResource(labelRes),
+            fontSize = 7.sp,
+            color = MiuixTheme.colorScheme.onSurface,
+            maxLines = 1,
+        )
     }
 }
