@@ -1,0 +1,33 @@
+plugins {
+    alias libs.plugins.android.library
+}
+
+android {
+    compileSdk 35
+
+    defaultConfig {
+        minSdkVersion 29
+        targetSdkVersion 35
+
+        consumerProguardFiles "consumer-rules.pro"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+    compileOptions {
+        encoding = 'UTF-8'
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+        coreLibraryDesugaringEnabled = true
+    }
+    namespace 'com.kaisar.xservicemanager'
+}
+
+dependencies {
+    implementation libs.androidx.annotation
+    compileOnly libs.libxposed.api
+    coreLibraryDesugaring libs.desugar
+}

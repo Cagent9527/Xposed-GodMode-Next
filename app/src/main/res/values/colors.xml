@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Miuix 浅色配色（与 Miuix lightColorScheme 默认值对齐） -->
+    <color name="colorPrimary">#FFFFFF</color>
+    <color name="colorPrimaryDark">#F7F7F7</color>
+    <color name="colorAccent">#3482FF</color>
+    <color name="miuixBackground">#F7F7F7</color>
+    <color name="miuixSurface">#FFFFFF</color>
+    <color name="miuixOnBackground">#000000</color>
+    <color name="miuixOnBackgroundVariant">#8C93B0</color>
+    <color name="miuixDivider">#E0E0E0</color>
+    <color name="miuixDanger">#E94634</color>
+
+    <color name="prefsAliasColor">#3482FF</color>
+    <color name="info_flow_btn_text">#8C93B0</color>
+    <color name="album_card_bg">#FFFFFF</color>
+</resources>

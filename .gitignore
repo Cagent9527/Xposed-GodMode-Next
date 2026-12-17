@@ -1,0 +1,41 @@
+*.iml
+.gradle
+gradle/gradle-daemon-jvm.properties
+/notes/
+/data/
+/local.properties
+.DS_Store
+/captures
+.externalNativeBuild
+.idea
+/Xposed-GodMode-Pro.wiki/
+
+/AGENTS.md
+/.omo
+/.agents/
+/.learnings/
+/.codex/
+
+# Android build outputs
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Module build directories
+build/
+
+# IDE
+*.swp
+*.swo
+*~
+.vscode/
+.project
+.classpath
+.settings/
+
+
+# OS
+Thumbs.db
+ehthumbs.db
+Desktop.ini

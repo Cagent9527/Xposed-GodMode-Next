@@ -1,0 +1,154 @@
+plugins {
+    alias libs.plugins.android.application
+    alias libs.plugins.kotlin.compose
+}
+
+// versionCode 与 versionName 职责解耦：前者取全仓库提交计数保证单调递增（免手工维护，
+// 永不与门禁断言脱节）；后者承载发行版语义——HEAD 恰好落在 v* 标签且工作区干净时
+// 视为发行构建（纯净基线），其余一律自动追加 -dev-<时间戳> 标记。
+def gitCapture = { List<String> args ->
+    def output = providers.exec {
+        commandLine('git', *args)
+        ignoreExitValue = true
+    }
+    if (output.result.get().exitValue != 0) {
+        return null
+    }
+    output.standardOutput.asText.get().trim()
+}
+
+def commitCount = gitCapture(['rev-list', '--count', 'HEAD'])?.toInteger()
+if (commitCount == null) {
+    throw new GradleException("Unable to resolve git commit count; build from a full git checkout.")
+}
+// versionCode 同时是 system_server 侧规则服务的身份校验值（RuleServiceContract.BUILD_VERSION_CODE）。
+// 仓库重建 Git 历史后提交计数会从 1 重新开始，这里保底不低于历史首仓的 578，
+// 保证新构建可以覆盖安装手机上的既有版本。
+commitCount = Math.max(commitCount, 578)
+// versionCode 同时是 system_server 侧规则服务的身份校验值（RuleServiceContract.BUILD_VERSION_CODE）。
+// 浅克隆只会得到 1，装上后会与驻留的旧服务版本号不一致，表现为"规则服务身份不匹配 / 功能失效"。
+def isShallow = gitCapture(['rev-parse', '--is-shallow-repository'])
+if (isShallow == 'true') {
+    throw new GradleException("Shallow git clone detected (commitCount=${commitCount}). Run 'git fetch --unshallow' so versionCode matches the rule-service identity.")
+}
+
+def versionBaseline = '6.13.1'
+
+def releaseTag = null
+def exactTag = gitCapture(['describe', '--exact-match', '--tags', '--match', 'v*', 'HEAD'])
+if (exactTag != null) {
+    def dirty = gitCapture(['status', '--porcelain'])
+    if (dirty != null && dirty.isEmpty()) {
+        releaseTag = exactTag
+    }
+}
+
+def devSuffix
+if (releaseTag != null) {
+    if (releaseTag != "v${versionBaseline}") {
+        throw new GradleException("Release tag ${releaseTag} does not match in-tree baseline v${versionBaseline}; bump versionName or re-tag.")
+    }
+    devSuffix = ''
+} else {
+    devSuffix = '-dev-' + new Date().format('yyyyMMdd.HHmm')
+}
+
+android {
+    namespace 'com.kaisar.xposed.godmode'
+    // Miuix 0.9.x 的 AAR 元数据要求以 API 37.2 编译
+    compileSdk {
+        version = release(37, { spec -> spec.minorApiLevel = 2 } as org.gradle.api.Action)
+    }
+    compileOptions {
+        encoding = 'UTF-8'
+        // Miuix / Compose 以 JVM 11 字节码发布，Kotlin jvmTarget 跟随 Java target
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+        coreLibraryDesugaringEnabled = true
+    }
+    defaultConfig {
+        applicationId "com.viewblocker.jrsen"
+        minSdkVersion 29
+        targetSdkVersion 36
+        versionCode commitCount
+        versionName "${versionBaseline}${devSuffix}"
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+        vectorDrawables.useSupportLibrary = true
+    }
+    def releaseStoreFile = System.getenv("SIGNING_STORE_FILE") ?: findProperty("SIGNING_STORE_FILE")
+    def releaseStorePassword = System.getenv("SIGNING_STORE_PASSWORD") ?: findProperty("SIGNING_STORE_PASSWORD")
+    def releaseKeyAlias = System.getenv("SIGNING_KEY_ALIAS") ?: findProperty("SIGNING_KEY_ALIAS")
+    def releaseKeyPassword = System.getenv("SIGNING_KEY_PASSWORD") ?: findProperty("SIGNING_KEY_PASSWORD")
+    def hasReleaseSigning = releaseStoreFile != null && !releaseStoreFile.toString().trim().isEmpty()
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeFile file(releaseStoreFile)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+    buildFeatures {
+        buildConfig = true
+        aidl = true
+        compose = true
+    }
+    androidResources {
+        additionalParameters("--allow-reserved-package-id", "--package-id", "0x95")
+    }
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def buildType = variant.buildType
+        variant.outputs.forEach { output ->
+            output.outputFileName.set(output.versionName.map { String name ->
+                ("GodMode-Next-v" + name + "-" + buildType + ".apk").toString()
+            })
+        }
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation project(path: ':engine')
+    implementation project(path: ':libxservicemanager')
+
+    // Miuix (HyperOS 风格 Compose 组件库)
+    implementation libs.miuix.ui
+    // 显式引入 Compose 动画（底部导航胶囊滑动动画依赖）
+    implementation "androidx.compose.animation:animation:1.13.0"
+    implementation libs.androidx.activity.compose
+    implementation libs.androidx.lifecycle.runtime.compose
+    implementation libs.androidx.lifecycle.viewmodel.compose
+    implementation libs.kotlinx.coroutines.android
+
+    implementation libs.androidx.constraintlayout
+    implementation libs.androidx.appcompat
+    implementation libs.androidx.core
+    implementation libs.androidx.viewpager2
+    implementation libs.androidx.fragment
+    implementation libs.androidx.preference
+    compileOnly files("${rootProject.projectDir}/libs/xposed-api-89.jar")
+    // libxposed 102：api 仅编译期提供（由 LSPosed 框架运行时注入，禁止打进 APK）
+    compileOnly libs.libxposed.api
+    implementation libs.libxposed.service
+    implementation libs.libxposed.interface
+    implementation libs.gson
+    implementation libs.material
+    implementation libs.glide
+    coreLibraryDesugaring libs.desugar
+    annotationProcessor libs.glide.compiler
+    testImplementation libs.junit
+    androidTestImplementation libs.androidx.test.runner
+    androidTestImplementation libs.androidx.test.junit
+}

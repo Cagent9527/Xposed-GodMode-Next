@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Miuix 涟漪：中性灰 8% 黑，圆角 14dp，白色 mask 约束在按钮内 -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:radius="14dp"
+    android:color="#14000000">
+    <item android:id="@android:id/mask" android:drawable="@android:color/white" />
+</ripple>

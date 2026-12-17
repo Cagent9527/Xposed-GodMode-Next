@@ -1,0 +1,83 @@
+name: Android CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build & Verify APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK Platform 37.2
+        run: |
+          if [ ! -d "$ANDROID_HOME/platforms/android-37.2" ]; then
+            yes | sdkmanager "platforms;android-37.2" || sdkmanager "platforms;android-37.2"
+          fi
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Verify architecture boundaries
+        shell: pwsh
+        run: ./scripts/verify-architecture-boundary.ps1
+
+      - name: Run JVM unit tests
+        run: ./gradlew :app:testDebugUnitTest :engine:testDebugUnitTest
+
+      - name: Assemble Debug & Release APKs
+        run: ./gradlew :app:assembleDebug :app:assembleRelease
+
+      - name: Verify packaged APKs contain no retired IPC names
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apks=(
+            app/build/outputs/apk/debug/GodMode-Next-v*-debug.apk
+            app/build/outputs/apk/release/GodMode-Next-v*-release*.apk
+          )
+          if [ "${#apks[@]}" -eq 0 ]; then
+            echo "No built APKs found under app/build/outputs/apk/" >&2
+            exit 1
+          fi
+          for apk in "${apks[@]}"; do
+            echo "Checking $apk"
+            if unzip -p "$apk" classes*.dex 2>/dev/null | grep -aEq 'IGodModeManager|com/kaisar/xposed/godmode/IObserver|OP_ONE_SHOT|finishAssetWrite|getProtocolDescriptor|getProtocolVersion|AssetWriteSession|openAssetWrite|discardAssetWrite|global-edit-mutation-v1'; then
+              echo "Retired IPC symbol found in $apk" >&2
+              exit 1
+            fi
+          done
+
+      - name: Upload Debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: GodMode-Next-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Upload Release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: GodMode-Next-release-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error

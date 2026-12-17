@@ -1,0 +1,29 @@
+<resources>
+
+    <!-- Miuix (HyperOS) 浅色主题，仅浅色：不提供 values-night 覆盖 -->
+    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/miuixBackground</item>
+        <item name="android:colorBackground">@color/miuixBackground</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <item name="android:colorAccent">@color/colorAccent</item>
+        <item name="android:textColorPrimary">@color/miuixOnBackground</item>
+        <item name="android:textColorSecondary">@color/miuixOnBackgroundVariant</item>
+    </style>
+
+    <!-- GM 面板自有主题：编辑器面板视觉身份的唯一定义处（宿主进程内注入）。
+         父用框架 Material（面板部件全是框架 widget，无 AppCompat 依赖）。
+         注意：改动本主题需在微信 + 一个普通 App 双宿主截屏回归。 -->
+    <style name="GmPanelTheme" parent="android:Theme.Material.Light.NoActionBar">
+        <!-- 中性浅灰：取框架浅色主题默认值（12% 黑），点击反馈轻微可见即可。
+             换色只改这一处。 -->
+        <item name="android:colorControlHighlight">#1F000000</item>
+        <item name="android:textColorPrimary">#212121</item>
+        <item name="android:textColorSecondary">#757575</item>
+    </style>
+
+</resources>

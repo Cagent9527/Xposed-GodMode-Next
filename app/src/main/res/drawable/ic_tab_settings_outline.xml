@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <!-- 未选中：设置轮廓（圆角六角螺帽 + 中心圆孔） -->
+    <path
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.8"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000"
+        android:pathData="M10.6,3.5h2.8a1,1 0,0 1,0.98 0.8l0.36,1.8c0.51,0.21 0.99,0.48 1.43,0.8l1.76,-0.6a1,1 0,0 1,1.17 0.44l1.4,2.42a1,1 0,0 1,-0.19 1.23l-1.4,1.21c0.06,0.31 0.09,0.62 0.09,0.94c0,0.32 -0.03,0.64 -0.09,0.94l1.4,1.21a1,1 0,0 1,0.19 1.23l-1.4,2.42a1,1 0,0 1,-1.17 0.44l-1.76,-0.6c-0.44,0.32 -0.92,0.59 -1.43,0.8l-0.36,1.8a1,1 0,0 1,-0.98 0.8h-2.8a1,1 0,0 1,-0.98 -0.8l-0.36,-1.8c-0.51,-0.21 -0.99,-0.48 -1.43,-0.8l-1.76,0.6a1,1 0,0 1,-1.17 -0.44l-1.4,-2.42a1,1 0,0 1,0.19 -1.23l1.4,-1.21c-0.06,-0.3 -0.09,-0.62 -0.09,-0.94c0,-0.32 0.03,-0.64 0.09,-0.94L4.05,10.34a1,1 0,0 1,-0.19 -1.23l1.4,-2.42a1,1 0,0 1,1.17 -0.44l1.76,0.6c0.44,-0.32 0.92,-0.59 1.43,-0.8l0.36,-1.8a1,1 0,0 1,0.98 -0.8z" />
+    <path
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.8"
+        android:fillColor="#00000000"
+        android:pathData="M12,9.3a2.7,2.7 0,1 0,0 5.4a2.7,2.7 0,1 0,0 -5.4z" />
+</vector>
