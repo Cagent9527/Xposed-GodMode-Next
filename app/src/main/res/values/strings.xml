@@ -402,4 +402,8 @@
     <string name="confirm_block_similar_title">屏蔽同类控件</string>
     <string name="confirm_block_similar_message">将与当前选中的控件同类型、同资源的其他控件一并屏蔽，确认继续？</string>
     <string name="confirm_block_similar_ok">确认屏蔽</string>
+
+    <string name="mode_browse_off">浏览·关</string>
+    <string name="mode_browse_on">浏览·开</string>
+    <string name="accessibility_browse_mode">浏览模式</string>
 </resources>

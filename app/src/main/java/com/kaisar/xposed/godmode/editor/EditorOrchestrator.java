@@ -190,12 +190,23 @@ public final class EditorOrchestrator implements Property.OnPropertyChangeListen
                 public void onInfoFlowRequested() {
                     mKeyEventHandler.toggleInfoFlowMode();
                 }
+
+                @Override
+                public void onBrowseModeChanged(boolean enabled) {
+                    mBrowsingMode = enabled;
+                    if (enabled && mPreviewHandler.isPreviewing()) {
+                        Activity act = mCurrentActivityRef.get();
+                        mPreviewHandler.restorePreview(act, mNodePanel.getMaskView(),
+                                mNodePanel.getSelectedView(), () -> updatePreviewButton(false));
+                    }
+                }
             };
 
     // =========================================================================
     // 编辑模式状态    // =========================================================================
 
     private boolean mIsInEditMode;
+    private boolean mBrowsingMode;
 
     // =========================================================================
     // 触摸 / 按键 子组件    // =========================================================================
@@ -716,6 +727,7 @@ public final class EditorOrchestrator implements Property.OnPropertyChangeListen
     }
 
     private void dismissNodeSelectPanel() {
+        mBrowsingMode = false;
         Logger.i(KEY_EVENT_TAG, "dismissNodeSelectPanel");
         removePanelLayoutObserver();
         mPropertyEditor.cancel();
@@ -1120,6 +1132,8 @@ public final class EditorOrchestrator implements Property.OnPropertyChangeListen
     public boolean onTouchEvent(View view, MotionEvent event) {
         if (!mIsInEditMode) return false;
         if (TAG_GM_CMP.equals(view.getTag())) return false;
+        // 浏览模式：宿主界面触控完全放行（工具条本身是 GM 组件，上面已提前放行）。
+        if (mBrowsingMode) return false;
         return mTouchEventHandler.onTouchEvent(view, event);
     }
 
@@ -1132,6 +1146,7 @@ public final class EditorOrchestrator implements Property.OnPropertyChangeListen
         if (enable == null) return;
         mIsInEditMode = enable;
         if (!enable) {
+            mBrowsingMode = false;
             mInteractionMode = EditorInteractionMode.INITIAL;
             mUndoController.bindPackage(null);
         }

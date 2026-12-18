@@ -140,6 +140,7 @@ public final class PanelStyleCoverageTest {
         structuralNames.add("modify_menu");
         structuralNames.add("slider");
         structuralNames.add("info_flow_mode_toggle");
+        structuralNames.add("browse_mode_toggle");
         structuralNames.add("remove_mode_toggle");
         structuralNames.add("modify_mode_toggle");
         Set<Integer> structural = resolveAll(table, structuralNames);

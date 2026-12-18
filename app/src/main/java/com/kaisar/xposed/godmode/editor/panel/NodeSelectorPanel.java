@@ -1,6 +1,7 @@
 package com.kaisar.xposed.godmode.editor.panel;
 
 import android.app.Activity;
+import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Rect;
@@ -60,6 +61,7 @@ public class NodeSelectorPanel {
         void onUndoRequested(Activity activity);
         void onModeChanged(int mode);
         void onInfoFlowRequested();
+    void onBrowseModeChanged(boolean enabled);
     }
 
     private View mPanelView;
@@ -86,6 +88,7 @@ public class NodeSelectorPanel {
     private boolean mHasUserSelection;
     private boolean mKeySelecting;
     private boolean mModifySessionLocked;
+    private boolean mBrowsingMode;
     private boolean mModifyPreviewing;
     private boolean mUndoAvailable;
     /** 面板导航区是否处于展开（向左让位）状态，由 exchange 按钮切换。 */
@@ -128,6 +131,7 @@ public class NodeSelectorPanel {
         mSelectionRevision = 0L;
         mHasUserSelection = false;
         mNavigationPaneExpanded = false;
+        mBrowsingMode = false;
         mUiContext = null;
         mRenderedConfiguration = null;
         mRenderedToolbarOrientation = -1;
@@ -154,6 +158,11 @@ public class NodeSelectorPanel {
             mRenderedConfiguration = mUiContext.getConfigurationSnapshot();
             mRenderedToolbarOrientation = resolveToolbarOrientation(mPanelView);
             mSeekBar = mPanelView.findViewById(R.id.slider);
+            ColorStateList blue = ColorStateList.valueOf(0xFF3482FF);
+            ColorStateList track = ColorStateList.valueOf(0xFFE3E6EB);
+            mSeekBar.setThumbTintList(blue);
+            mSeekBar.setProgressTintList(blue);
+            mSeekBar.setProgressBackgroundTintList(track);
             mSeekBar.setMax(Math.max(viewNodes.size() - 1, 0));
             mSeekBar.setOnSeekBarChangeListener(seekBarListener);
             updateUndoButton();
@@ -192,6 +201,7 @@ public class NodeSelectorPanel {
 
     /** 关闭面板，带动画 */
     public void dismiss() {
+        resetBrowsingMode();
         mKeySelecting = false;
         mModifySessionLocked = false;
         mModifyPreviewing = false;
@@ -216,6 +226,7 @@ public class NodeSelectorPanel {
      * Normal user dismissal continues to use the animated {@link #dismiss()} path.
      */
     public void dismissImmediatelyForRebuild() {
+        resetBrowsingMode();
         mKeySelecting = false;
         mModifySessionLocked = false;
         mModifyPreviewing = false;
@@ -392,6 +403,20 @@ public class NodeSelectorPanel {
             });
         });
 
+        // 浏览模式：临时关闭触摸拦截，让宿主界面可滑动/点击，工具条保留用于切回编辑
+        TextView browseModeBtn = mPanelView.findViewById(R.id.browse_mode_btn);
+        if (browseModeBtn != null) {
+            TooltipCompat.setTooltipText(browseModeBtn, mUiContext.getResources()
+                    .getText(R.string.accessibility_browse_mode));
+            browseModeBtn.setOnClickListener(v -> {
+                mBrowsingMode = !mBrowsingMode;
+                browseModeBtn.setText(mUiContext.getResources().getText(
+                        mBrowsingMode ? R.string.mode_browse_on : R.string.mode_browse_off));
+                applyBrowsingModeToOverlays();
+                callbacks.onBrowseModeChanged(mBrowsingMode);
+            });
+        }
+
         // 信息流模式
         TextView infoFlowBtn = mPanelView.findViewById(R.id.info_flow_mode_btn);
         if (infoFlowBtn != null) {
@@ -478,6 +503,26 @@ public class NodeSelectorPanel {
         if (removeMenu != null) removeMenu.setVisibility(View.GONE);
         if (modifyMenu != null) modifyMenu.setVisibility(View.VISIBLE);
         syncModeControls();
+    }
+
+    /** 浏览模式下隐藏所有编辑器覆盖层，只保留工具条用于切回编辑。 */
+    private void applyBrowsingModeToOverlays() {
+        if (mMaskView != null) {
+            mMaskView.setVisibility(mBrowsingMode ? View.GONE : View.VISIBLE);
+        }
+        if (mOutlineView != null) {
+            mOutlineView.setVisibility(mBrowsingMode ? View.GONE : View.VISIBLE);
+        }
+        if (mMagnifierView != null) {
+            mMagnifierView.setVisibility(mBrowsingMode || !mMagnifierEnabled
+                    ? View.GONE : View.VISIBLE);
+        }
+    }
+
+    /** 面板被外部关闭时同步浏览模式状态。 */
+    public void resetBrowsingMode() {
+        mBrowsingMode = false;
+        applyBrowsingModeToOverlays();
     }
 
     /** Re-highlights the currently selected view. No-op when detached. */
@@ -731,7 +776,7 @@ public class NodeSelectorPanel {
 
     /** 样式契约映射：涟漪背景目标（每 View 独立实例，见回填体）。 */
     static final int[] RIPPLE_VIEW_IDS = {
-            R.id.exchange, R.id.info_flow_mode_btn,
+            R.id.exchange, R.id.browse_mode_btn, R.id.info_flow_mode_btn,
             R.id.remove_mode_btn, R.id.modify_mode_btn,
             R.id.block, R.id.block_similar, R.id.magnifier, R.id.preview,
             R.id.modify, R.id.modify_preview, R.id.undo,
@@ -739,7 +784,7 @@ public class NodeSelectorPanel {
     };
     /** 样式契约映射：{viewId, drawableRes}。 */
     static final int[][] SRC_BACKFILLS = {
-            {R.id.exchange, R.drawable.exchange},
+            {R.id.exchange, R.drawable.ic_exchange_side},
             {R.id.block, R.drawable.ic_block},
             {R.id.block_similar, R.drawable.ic_block_similar},
             {R.id.magnifier, R.drawable.ic_magnifier},
@@ -755,6 +800,7 @@ public class NodeSelectorPanel {
             {R.id.remove_mode_btn, R.string.mode_remove},
             {R.id.modify_mode_btn, R.string.mode_modify},
             {R.id.info_flow_mode_btn, R.string.mode_info_flow_off},
+            {R.id.browse_mode_btn, R.string.mode_browse_off},
     };
     /** 样式契约映射：宿主自取自身框架图标的目标。 */
     static final int[] HOST_FRAMEWORK_SRC_IDS = {};
@@ -768,6 +814,7 @@ public class NodeSelectorPanel {
             {R.id.modify_preview, R.string.accessibility_modify_preview},
             {R.id.undo, R.string.accessibility_undo},
             {R.id.exchange, R.string.accessibility_exchange},
+            {R.id.browse_mode_btn, R.string.accessibility_browse_mode},
             {R.id.Up, R.string.accessibility_up},
             {R.id.Down, R.string.accessibility_down},
     };

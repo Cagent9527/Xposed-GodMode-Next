@@ -47,6 +47,21 @@
                 android:orientation="vertical">
 
                 <FrameLayout
+                    android:id="@+id/browse_mode_toggle"
+                    android:layout_width="match_parent"
+                    android:layout_height="36dp">
+                    <TextView
+                        android:id="@+id/browse_mode_btn"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:layout_gravity="center"
+                        android:background="@null"
+                        android:gravity="center"
+                        android:text="@string/mode_browse_off"
+                        android:textSize="11sp" />
+                </FrameLayout>
+
+                <FrameLayout
                     android:id="@+id/info_flow_mode_toggle"
                     android:layout_width="match_parent"
                     android:layout_height="36dp">
