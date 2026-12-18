@@ -6,6 +6,7 @@ import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.util.DisplayMetrics;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -89,6 +90,8 @@ public class NodeSelectorPanel {
     private boolean mKeySelecting;
     private boolean mModifySessionLocked;
     private boolean mBrowsingMode;
+    private boolean mInfoFlowMode;
+    private TextView mStatusHeader;
     private boolean mModifyPreviewing;
     private boolean mUndoAvailable;
     /** 面板导航区是否处于展开（向左让位）状态，由 exchange 按钮切换。 */
@@ -132,6 +135,7 @@ public class NodeSelectorPanel {
         mHasUserSelection = false;
         mNavigationPaneExpanded = false;
         mBrowsingMode = false;
+        mInfoFlowMode = false;
         mUiContext = null;
         mRenderedConfiguration = null;
         mRenderedToolbarOrientation = -1;
@@ -155,6 +159,7 @@ public class NodeSelectorPanel {
             // 确定性样式层：布局只承载结构，背景/图标/文字/颜色统一在此回填；
             // 逐项独立失败、结束汇总，任一失败不阻断面板显示。
             patchModuleResources(activity, mUiContext, mPanelView);
+            installStatusHeader(mUiContext, mPanelView);
             mRenderedConfiguration = mUiContext.getConfigurationSnapshot();
             mRenderedToolbarOrientation = resolveToolbarOrientation(mPanelView);
             mSeekBar = mPanelView.findViewById(R.id.slider);
@@ -259,6 +264,7 @@ public class NodeSelectorPanel {
     }
 
     private void clearPanelRenderState() {
+        mStatusHeader = null;
         mViewNodes = null;
         mSeekBar = null;
         mUiContext = null;
@@ -360,7 +366,9 @@ public class NodeSelectorPanel {
             boolean wasVisible = removeMenu.getVisibility() == View.VISIBLE;
             removeMenu.setVisibility(wasVisible ? View.GONE : View.VISIBLE);
             modifyMenu.setVisibility(View.GONE);
+            if (!wasVisible) animateMenuIn(removeMenu);
             syncModeControls();
+            updateModeButtonStyles();
             callbacks.onModeChanged(wasVisible ? EditorInteractionMode.INITIAL : EditorInteractionMode.REMOVE);
         });
 
@@ -369,7 +377,9 @@ public class NodeSelectorPanel {
             boolean wasVisible = modifyMenu.getVisibility() == View.VISIBLE;
             modifyMenu.setVisibility(wasVisible ? View.GONE : View.VISIBLE);
             removeMenu.setVisibility(View.GONE);
+            if (!wasVisible) animateMenuIn(modifyMenu);
             syncModeControls();
+            updateModeButtonStyles();
             callbacks.onModeChanged(wasVisible ? EditorInteractionMode.INITIAL : EditorInteractionMode.MODIFY);
         });
 
@@ -413,6 +423,7 @@ public class NodeSelectorPanel {
                 browseModeBtn.setText(mUiContext.getResources().getText(
                         mBrowsingMode ? R.string.mode_browse_on : R.string.mode_browse_off));
                 applyBrowsingModeToOverlays();
+                updateModeButtonStyles();
                 callbacks.onBrowseModeChanged(mBrowsingMode);
             });
         }
@@ -450,6 +461,7 @@ public class NodeSelectorPanel {
         if (mViewNodes != null && index >= 0 && index < mViewNodes.size()) {
             if (mCurrentIndex != index) mSelectionRevision++;
             mCurrentIndex = index;
+            updateStatusHeader();
             if (mSeekBar != null) {
                 int before = mSeekBar.getProgress();
                 mSeekBar.setProgress(index);
@@ -463,6 +475,7 @@ public class NodeSelectorPanel {
     public void setCurrentIndexSilent(int index) {
         if (mViewNodes != null && index >= 0 && index < mViewNodes.size()) {
             mCurrentIndex = index;
+            updateStatusHeader();
         }
     }
 
@@ -523,6 +536,37 @@ public class NodeSelectorPanel {
     public void resetBrowsingMode() {
         mBrowsingMode = false;
         applyBrowsingModeToOverlays();
+    }
+
+    /** 在工具条顶部插入动态状态胶囊（不进布局 XML，避免新增生态 id）。 */
+    private void installStatusHeader(GmResources.UiContext uiContext, View panelView) {
+        View topContent = panelView.findViewById(R.id.top_content);
+        if (!(topContent instanceof ViewGroup) || ((ViewGroup) topContent).getChildCount() == 0) return;
+        View toolbarColumn = ((ViewGroup) topContent).getChildAt(0);
+        if (!(toolbarColumn instanceof ViewGroup)) return;
+        TextView status = new TextView(uiContext.getContext());
+        status.setTag(GmConstants.TAG_GM_CMP);
+        status.setGravity(Gravity.CENTER);
+        status.setTextColor(0xFF3482FF);
+        status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+        status.setTypeface(null, android.graphics.Typeface.BOLD);
+        try {
+            status.setBackground(uiContext.getResources().getDrawable(
+                    R.drawable.miuix_pill_primary_soft, uiContext.getContext().getTheme()));
+        } catch (Throwable ignored) { }
+        int h = Math.round(26 * uiContext.getContext().getResources().getDisplayMetrics().density);
+        ((ViewGroup) toolbarColumn).addView(status, 0,
+                new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, h));
+        mStatusHeader = status;
+        updateStatusHeader();
+    }
+
+    /** 更新动态创建的节点状态胶囊。 */
+    private void updateStatusHeader() {
+        if (mStatusHeader == null) return;
+        int total = mViewNodes == null ? 0 : mViewNodes.size();
+        mStatusHeader.setText(total == 0 ? "无节点"
+                : "节点 " + (mCurrentIndex + 1) + "/" + total);
     }
 
     /** Re-highlights the currently selected view. No-op when detached. */
@@ -739,6 +783,7 @@ public class NodeSelectorPanel {
 
     /** 信息流开关的 Miuix 胶囊样式（开：浅蓝底主色字；关：浅灰底次色字）。 */
     public void applyInfoFlowButtonStyle(boolean enabled) {
+        mInfoFlowMode = enabled;
         if (mPanelView == null) return;
         View v = mPanelView.findViewById(R.id.info_flow_mode_btn);
         if (!(v instanceof TextView)) return;
@@ -756,6 +801,7 @@ public class NodeSelectorPanel {
             // 背景失败不影响文字切换。
         }
         tv.setTextColor(enabled ? 0xFF3482FF : 0xFF8C93B0);
+        updateModeButtonStyles();
     }
 
     private static int dpToPx(DisplayMetrics metrics, int dp) {
@@ -878,7 +924,9 @@ public class NodeSelectorPanel {
             } else {
                 try {
                     toolbarColumn.setBackground(uiRes.getDrawable(
-                            R.drawable.rounded_bg_full, uiContext.getContext().getTheme()));
+                            R.drawable.toolbar_card_bg, uiContext.getContext().getTheme()));
+                    toolbarColumn.setElevation(10f * uiContext.getContext().getResources()
+                            .getDisplayMetrics().density);
                     stats.record(PatchResult.APPLIED);
                 } catch (Exception e) {
                     stats.record(PatchResult.FAILED);
@@ -902,7 +950,7 @@ public class NodeSelectorPanel {
                 }
                 try {
                     android.graphics.drawable.Drawable ripple =
-                            uiRes.getDrawable(R.drawable.ripple_drawable_20dp,
+                            uiRes.getDrawable(R.drawable.btn_gm_neutral,
                                     uiContext.getContext().getTheme());
                     if (ripple.getConstantState() != null) {
                         ripple = ripple.getConstantState().newDrawable(
@@ -919,6 +967,16 @@ public class NodeSelectorPanel {
             // ── ImageButton src drawable ──
             for (int[] entry : SRC_BACKFILLS) {
                 stats.record(patchImageButtonSrc(uiContext, panelView, entry[0], entry[1]));
+            }
+
+            // ── 图标按钮统一着色：主色灰，与浅色卡片背景对比清晰 ──
+            android.content.res.ColorStateList iconTint =
+                    android.content.res.ColorStateList.valueOf(0xFF5F6672);
+            for (int[] entry : SRC_BACKFILLS) {
+                View v = panelView.findViewById(entry[0]);
+                if (v instanceof android.widget.ImageButton) {
+                    ((android.widget.ImageButton) v).setImageTintList(iconTint);
+                }
             }
 
             // ── 框架图标 preview/modify_preview（宿主自取自身框架图，必然可用）──
@@ -986,6 +1044,12 @@ public class NodeSelectorPanel {
                 Logger.d(TAG, "toolbar resource fallback failed", e);
             }
 
+            // ── 模式按钮初始样式：灰底，稍后由 updateModeButtonStyles 按状态切换 ──
+            applyModeButtonBackground(uiContext, panelView, R.id.browse_mode_btn, false);
+            applyModeButtonBackground(uiContext, panelView, R.id.info_flow_mode_btn, false);
+            applyModeButtonBackground(uiContext, panelView, R.id.remove_mode_btn, false);
+            applyModeButtonBackground(uiContext, panelView, R.id.modify_mode_btn, false);
+
             // ── Tooltip / ContentDescription：每个契约项独立统计 ──
             for (int[] entry : ACCESSIBILITY_BACKFILLS) {
                 stats.record(patchAccessibility(uiRes, panelView, entry[0], entry[1]));
@@ -1010,6 +1074,47 @@ public class NodeSelectorPanel {
             if (stats.hasFailure()) Logger.w(TAG, summary);
             else Logger.i(TAG, summary);
         }
+    }
+
+    /** 模式按钮背景：选中蓝底白字，未选中灰底深字。 */
+    private static void applyModeButtonBackground(GmResources.UiContext uiContext,
+            View panelView, int viewId, boolean active) {
+        View v = panelView.findViewById(viewId);
+        if (!(v instanceof TextView)) return;
+        TextView tv = (TextView) v;
+        try {
+            tv.setBackground(uiRes(uiContext).getDrawable(
+                    active ? R.drawable.toolbar_mode_active : R.drawable.toolbar_mode_normal,
+                    uiContext.getContext().getTheme()));
+        } catch (Throwable ignored) { }
+        tv.setTextColor(active ? 0xFFFFFFFF : 0xFF3C4043);
+    }
+
+    private static android.content.res.Resources uiRes(GmResources.UiContext uiContext) {
+        return uiContext.getResources();
+    }
+
+    /** 子菜单展开淡入动画：避免按钮瞬间堆叠，视觉更平滑。 */
+    private static void animateMenuIn(View menu) {
+        if (menu == null) return;
+        menu.setAlpha(0f);
+        menu.setTranslationY(-6f);
+        menu.animate().alpha(1f).translationY(0f).setDuration(180)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.2f)).start();
+    }
+
+    /** 按当前状态刷新四个模式按钮的选中样式。 */
+    private void updateModeButtonStyles() {
+        View panel = mPanelView;
+        if (panel == null || mUiContext == null) return;
+        applyModeButtonBackground(mUiContext, panel, R.id.browse_mode_btn, mBrowsingMode);
+        applyModeButtonBackground(mUiContext, panel, R.id.info_flow_mode_btn, mInfoFlowMode);
+        applyModeButtonBackground(mUiContext, panel, R.id.remove_mode_btn,
+                panel.findViewById(R.id.remove_menu) != null
+                        && panel.findViewById(R.id.remove_menu).getVisibility() == View.VISIBLE);
+        applyModeButtonBackground(mUiContext, panel, R.id.modify_mode_btn,
+                panel.findViewById(R.id.modify_menu) != null
+                        && panel.findViewById(R.id.modify_menu).getVisibility() == View.VISIBLE);
     }
 
     private static PatchResult patchImageButtonSrc(GmResources.UiContext uiContext,
